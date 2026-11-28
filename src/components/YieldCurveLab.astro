@@ -14,7 +14,7 @@ const csvUrl = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2,DGS10';
             <select data-window><option value="5">{ko ? '5개 관측치' : '5 observations'}</option><option value="20" selected>{ko ? '20개 관측치 (약 한 달)' : '20 observations (~1 month)'}</option><option value="60">{ko ? '60개 관측치' : '60 observations'}</option></select>
         </label>
         <label>{ko ? '새 FRED CSV (선택)' : 'New FRED CSV (optional)'}<input type="file" accept=".csv,text/csv" data-file /></label>
-        <button type="button" data-run>{ko ? '분석 실행' : 'Run analysis'}</button>
+        <button type="button" data-run>{ko ? '분석' : 'Run analysis'}</button>
     </div>
     <p role="status" aria-live="polite" data-status>{ko ? '저장 자료를 실행하거나 새 CSV를 선택하세요. 관측치는 달력상 날짜 수와 다릅니다.' : 'Run saved data or choose a new CSV. Observation counts differ from calendar days.'}</p>
     <div data-output hidden>

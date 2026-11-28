@@ -11,7 +11,7 @@ tags: ['수익률곡선', '채권', '주식', '거시경제']
 
 ## 질문 1: 금리는 오르고 있는가, 내리고 있는가?
 
-기존 고정금리 채권은 요구수익률이 오르면 가격이 내려가고, 요구수익률이 내려가면 가격이 올라갑니다. 수익률곡선의 **베어(bear)·불(bull)은 채권시장의 가격 방향**을 뜻하며 주식의 방향을 곧바로 뜻하지 않습니다. [SEC의 금리·채권가격 설명](https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-86)을 참고하세요.
+고정금리 채권은 요구수익률이 오르면 가격이 내려가고, 요구수익률이 내려가면 가격이 올라갑니다. 수익률곡선의 **베어(bear)·불(bull)은 채권시장의 가격 방향**을 뜻하며 주식의 방향을 곧바로 뜻하지 않습니다. [SEC의 금리·채권가격 설명](https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-86)을 참고하세요.
 
 금리 상승은 할인율을 높여 주식 가치평가에 부담을 줄 수 있습니다. 하지만 이익 성장 기대가 좋아지면 그 부담을 상쇄할 수도 있습니다. 반대로 금리 하락도 완만한 물가 안정과 경기 악화라는 서로 다른 원인에서 발생할 수 있습니다. 금리가 움직인 이유를 함께 살펴야 합니다.
 

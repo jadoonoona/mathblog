@@ -62,6 +62,49 @@ The same bull steepener can also appear during a growth scare. If short yields c
 
 Look for agreement across releases and revisions, rather than deciding from one number. This checklist has no calibrated thresholds or estimated predictive accuracy.
 
+## Fetch recent 2-year and 10-year movements
+
+Run this standalone Python example locally or in a notebook. It downloads [DGS2](https://fred.stlouisfed.org/series/DGS2) and [DGS10](https://fred.stlouisfed.org/series/DGS10) from FRED and plots the latest three months of available data.
+
+```sh
+python -m pip install pandas matplotlib
+```
+
+```python
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# FRED public CSV: no API key required.
+url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2,DGS10"
+yields = pd.read_csv(url, index_col=0, parse_dates=True, na_values=".")
+yields = yields[["DGS2", "DGS10"]].dropna().sort_index()
+if len(yields) < 21:
+    raise ValueError("Need at least 21 shared observations")
+
+# Last 3 calendar months, anchored to the latest shared observation.
+recent = yields.loc[yields.index[-1] - pd.DateOffset(months=3):].copy()
+recent["spread_bp"] = (recent["DGS10"] - recent["DGS2"]) * 100
+print(recent.tail(10).round(2))
+
+# Latest versus 20 shared observations earlier (roughly one month).
+change_bp = (yields.iloc[-1] - yields.iloc[-21]) * 100
+spread_change_bp = change_bp["DGS10"] - change_bp["DGS2"]
+print(f"Window: {yields.index[-21].date()} to {yields.index[-1].date()}")
+print("Yield changes (bp):", change_bp.round(1).to_dict())
+print(f"2s10s spread change: {spread_change_bp:+.1f} bp")
+
+fig, axes = plt.subplots(2, 1, sharex=True, figsize=(9, 6))
+recent[["DGS2", "DGS10"]].plot(ax=axes[0])
+axes[0].set_ylabel("Yield (%)")
+recent["spread_bp"].plot(ax=axes[1], color="teal")
+axes[1].axhline(0, color="gray", linewidth=0.8)
+axes[1].set_ylabel("10y - 2y (bp)")
+fig.tight_layout()
+plt.show()
+```
+
+The yields are in percent, so multiplying their difference by 100 gives basis points. Missing observations (including holidays) are dropped jointly, without forward filling. A positive spread change means steepening; a negative change means flattening. Compare both yield changes with the regime table above. “20 observations” is not 20 calendar days. These are published daily observations, not live quotes; check the printed dates for freshness. The code fetches data when you run it; this page does not refresh automatically.
+
 ## What this project can and cannot establish
 
 The framework separates **yield direction → curve slope → economic context → equity implications**. It does not identify today's regime or calculate a trading signal.

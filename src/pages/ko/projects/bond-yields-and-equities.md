@@ -62,6 +62,49 @@ $$
 
 하나의 수치보다 여러 발표와 수정치의 일관성을 확인합니다. 이 체크리스트에는 검증된 임계값이나 예측 정확도 수치가 없습니다.
 
+## 최근 2년·10년 금리 추이 불러오기
+
+로컬 Python 또는 노트북에서 실행하는 간단한 예제입니다. FRED의 [DGS2](https://fred.stlouisfed.org/series/DGS2)와 [DGS10](https://fred.stlouisfed.org/series/DGS10)을 내려받아 최신 관측일 기준 최근 3개월 추이를 그립니다.
+
+```sh
+python -m pip install pandas matplotlib
+```
+
+```python
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# FRED public CSV: no API key required.
+url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2,DGS10"
+yields = pd.read_csv(url, index_col=0, parse_dates=True, na_values=".")
+yields = yields[["DGS2", "DGS10"]].dropna().sort_index()
+if len(yields) < 21:
+    raise ValueError("Need at least 21 shared observations")
+
+# Last 3 calendar months, anchored to the latest shared observation.
+recent = yields.loc[yields.index[-1] - pd.DateOffset(months=3):].copy()
+recent["spread_bp"] = (recent["DGS10"] - recent["DGS2"]) * 100
+print(recent.tail(10).round(2))
+
+# Latest versus 20 shared observations earlier (roughly one month).
+change_bp = (yields.iloc[-1] - yields.iloc[-21]) * 100
+spread_change_bp = change_bp["DGS10"] - change_bp["DGS2"]
+print(f"Window: {yields.index[-21].date()} to {yields.index[-1].date()}")
+print("Yield changes (bp):", change_bp.round(1).to_dict())
+print(f"2s10s spread change: {spread_change_bp:+.1f} bp")
+
+fig, axes = plt.subplots(2, 1, sharex=True, figsize=(9, 6))
+recent[["DGS2", "DGS10"]].plot(ax=axes[0])
+axes[0].set_ylabel("Yield (%)")
+recent["spread_bp"].plot(ax=axes[1], color="teal")
+axes[1].axhline(0, color="gray", linewidth=0.8)
+axes[1].set_ylabel("10y - 2y (bp)")
+fig.tight_layout()
+plt.show()
+```
+
+금리 단위가 %이므로 차이에 100을 곱하면 bp가 됩니다. 휴일 등을 포함한 결측치는 두 금리가 모두 있는 날짜만 남기며, 이전 값으로 채우지 않습니다. 스프레드 변화가 양수면 스티프닝, 음수면 플래트닝입니다. 두 금리의 변화 방향도 위 국면 표와 함께 비교하세요. 20개 관측치는 달력상 20일과 다릅니다. 실시간 시세가 아닌 발표된 일별 자료이므로 출력된 날짜를 확인하세요. 코드를 실행할 때 자료를 가져오며 이 페이지 자체가 자동 갱신되지는 않습니다.
+
 ## 이 프로젝트의 범위와 다음 검증
 
 **금리 방향 → 곡선 기울기 → 경제 상황 → 주식에 대한 함의**를 순서대로 구분하는 것이 목적입니다. 현재 시장의 국면을 판정하거나 매매 신호를 제공하지 않습니다.

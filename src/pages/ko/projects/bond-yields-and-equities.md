@@ -1,5 +1,5 @@
 ---
-layout: '../../../layouts/FinancePost.astro'
+layout: '../../../layouts/YieldCurvePost.astro'
 lang: 'ko'
 title: '채권금리로 주식시장을 읽을 수 있을까?'
 date: '2026-11-28'

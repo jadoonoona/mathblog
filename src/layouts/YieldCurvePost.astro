@@ -1,0 +1,9 @@
+---
+import FinancePost from './FinancePost.astro';
+import YieldCurveLab from '../components/YieldCurveLab.astro';
+const { frontmatter } = Astro.props;
+---
+<FinancePost frontmatter={frontmatter}>
+    <YieldCurveLab lang={frontmatter.lang ?? 'en'} />
+    <slot />
+</FinancePost>

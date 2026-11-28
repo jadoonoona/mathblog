@@ -1,5 +1,5 @@
 ---
-layout: '../../layouts/FinancePost.astro'
+layout: '../../layouts/YieldCurvePost.astro'
 lang: 'en'
 title: 'Can Bond Yields Help Read the Equity Market?'
 date: '2026-11-28'

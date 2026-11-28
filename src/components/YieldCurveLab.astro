@@ -1,0 +1,130 @@
+---
+const { lang = 'en' } = Astro.props;
+const ko = lang === 'ko';
+const csvUrl = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2,DGS10';
+---
+<section class="yield-lab" data-yield-lab data-lang={lang} data-url={`${import.meta.env.BASE_URL}data/treasury-yields.csv`} aria-label={ko ? '수익률곡선 실험' : 'Yield curve lab'}>
+    <h2>{ko ? '직접 실행: 2년·10년 금리 분석' : 'Run the 2-year / 10-year analysis'}</h2>
+    <p>{ko ? '버튼을 누르면 저장된 실제 FRED CSV를 읽어 브라우저에서 계산합니다. Python 설치는 필요하지 않습니다.' : 'Run the calculation in your browser using a saved FRED CSV. No Python installation needed.'}</p>
+    <p>{ko ? '기본 자료: 2026-11-28 다운로드 · 마지막 관측일 2026-11-25. 자동 갱신되지 않습니다.' : 'Default data: downloaded 28 Nov 2026 · last observation 25 Nov 2026. Not automatically refreshed.'}
+        <a href={csvUrl} target="_blank" rel="noopener noreferrer">{ko ? '최신 FRED CSV 받기' : 'Download latest FRED CSV'}</a>
+    </p>
+    <div class="yield-controls">
+        <label>{ko ? '비교 간격' : 'Comparison interval'}
+            <select data-window><option value="5">{ko ? '5개 관측치' : '5 observations'}</option><option value="20" selected>{ko ? '20개 관측치 (약 한 달)' : '20 observations (~1 month)'}</option><option value="60">{ko ? '60개 관측치' : '60 observations'}</option></select>
+        </label>
+        <label>{ko ? '새 FRED CSV (선택)' : 'New FRED CSV (optional)'}<input type="file" accept=".csv,text/csv" data-file /></label>
+        <button type="button" data-run>{ko ? '분석 실행' : 'Run analysis'}</button>
+    </div>
+    <p role="status" aria-live="polite" data-status>{ko ? '저장 자료를 실행하거나 새 CSV를 선택하세요. 관측치는 달력상 날짜 수와 다릅니다.' : 'Run saved data or choose a new CSV. Observation counts differ from calendar days.'}</p>
+    <div data-output hidden>
+        <p data-summary></p>
+        <div class="yield-metrics" data-metrics></div>
+        <p data-regime></p>
+        <figure><svg data-chart viewBox="0 0 720 240" role="img" aria-label={ko ? '미국 국채 2년·10년 금리 추이 (%)' : 'US Treasury 2-year and 10-year yields (%)'}></svg><figcaption>{ko ? '파랑: 2년 · 주황: 10년 · 공통 관측일 기준 최근 3개월 · 단위 %' : 'Blue: 2-year · Orange: 10-year · Last 3 months of shared observations · Unit: %'}</figcaption></figure>
+        <div class="yield-table"><table><caption>{ko ? '최근 10개 공통 관측치' : 'Latest 10 shared observations'}</caption><thead><tr><th>{ko ? '날짜' : 'Date'}</th><th>2y (%)</th><th>10y (%)</th><th>10y − 2y (bp)</th></tr></thead><tbody data-rows></tbody></table></div>
+        <p>{ko ? '금리 국면만 분류합니다. 고용·성장 자료를 함께 확인해야 하며, 주가 상승·하락 신호는 아닙니다.' : 'This classifies the yield regime only. Check growth and labour data before drawing equity conclusions.'}</p>
+    </div>
+</section>
+<script>
+import { parseYieldCsv, analyzeYields } from '../lib/yield-curve';
+for (const lab of document.querySelectorAll<HTMLElement>('[data-yield-lab]')) {
+    const ko = lab.dataset.lang === 'ko';
+    const get = <T extends Element>(selector: string) => lab.querySelector<T>(selector)!;
+    const button = get<HTMLButtonElement>('[data-run]');
+    const status = get<HTMLElement>('[data-status]');
+    const output = get<HTMLElement>('[data-output]');
+    const file = get<HTMLInputElement>('[data-file]');
+    const interval = get<HTMLSelectElement>('[data-window]');
+    let cached: string | undefined;
+    const invalidate = () => { output.hidden = true; status.textContent = ko ? '입력이 바뀌었습니다. 분석 실행을 눌러 다시 계산하세요.' : 'Inputs changed. Run analysis to recalculate.'; };
+    file.addEventListener('change', invalidate);
+    interval.addEventListener('change', invalidate);
+    button.addEventListener('click', async () => {
+        button.disabled = true; output.hidden = true; lab.setAttribute('aria-busy', 'true');
+        status.textContent = ko ? '자료를 읽고 계산 중…' : 'Loading and calculating…';
+        try {
+            const uploaded = file.files?.[0];
+            if (uploaded && uploaded.size > 5_000_000) throw Error(ko ? 'CSV는 5MB 이하로 올려주세요.' : 'CSV must be under 5 MB.');
+            let csv: string;
+            if (uploaded) csv = await uploaded.text();
+            else {
+                if (!cached) {
+                    const response = await fetch(lab.dataset.url!, { signal: AbortSignal.timeout(15000) });
+                    if (!response.ok) throw Error(`HTTP ${response.status}`);
+                    cached = await response.text();
+                }
+                csv = cached;
+            }
+            const rows = parseYieldCsv(csv);
+            const result = analyzeYields(rows, Number(interval.value));
+            const { first, last, twoBp, tenBp, spreadBp, slopeBp, regime } = result;
+            const bp = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} bp`;
+            get<HTMLElement>('[data-summary]').textContent = `${first.date} – ${last.date} · ${ko ? '자료' : 'Source'}: ${uploaded ? uploaded.name : 'FRED (saved CSV)'}`;
+            const metrics = get<HTMLElement>('[data-metrics]'); metrics.replaceChildren();
+            for (const [label, value] of [[ko ? '2년 금리 변화' : '2y change', bp(twoBp)], [ko ? '10년 금리 변화' : '10y change', bp(tenBp)], [ko ? '최근 스프레드' : 'Latest spread', bp(spreadBp)], [ko ? '스프레드 변화' : 'Spread change', bp(slopeBp)]]) {
+                const item = document.createElement('p'); const strong = document.createElement('strong');
+                strong.textContent = value; item.append(`${label}: `, strong); metrics.append(item);
+            }
+            const names: Record<string, string[]> = {
+                'bull-steepener': ['Bull steepener', '불 스티프너'], 'bull-flattener': ['Bull flattener', '불 플래트너'],
+                'bear-steepener': ['Bear steepener', '베어 스티프너'], 'bear-flattener': ['Bear flattener', '베어 플래트너'],
+                'twist': ['Twist (opposite directions)', '트위스트 (반대 방향)'], 'parallel': ['Unchanged slope / parallel move', '기울기 불변 / 평행 이동'],
+                'one-end': ['One-end move', '한쪽 금리만 변화'],
+            };
+            const slopes: Record<string, string[]> = { steepening: ['steepening', '스티프닝'], flattening: ['flattening', '플래트닝'], unchanged: ['unchanged slope', '기울기 불변'] };
+            get<HTMLElement>('[data-regime]').textContent = `${names[regime][ko ? 1 : 0]} · ${slopes[result.slope][ko ? 1 : 0]}`;
+            const cutoff = new Date(`${last.date}T00:00:00Z`); cutoff.setUTCMonth(cutoff.getUTCMonth() - 3);
+            const recent = rows.filter(row => row.date >= cutoff.toISOString().slice(0, 10));
+            const svg = get<SVGSVGElement>('[data-chart]'); svg.replaceChildren();
+            const ns = 'http://www.w3.org/2000/svg';
+            const add = (tag: string, attrs: Record<string, string>, text?: string) => {
+                const element = document.createElementNS(ns, tag);
+                for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
+                if (text) element.textContent = text; svg.append(element); return element;
+            };
+            const values = recent.flatMap(row => [row.two, row.ten]);
+            const low = Math.min(...values) - 0.1, high = Math.max(...values) + 0.1;
+            const start = Date.parse(recent[0].date), end = Date.parse(last.date);
+            const x = (date: string) => 55 + (Date.parse(date) - start) / Math.max(1, end - start) * 640;
+            const y = (value: number) => 200 - (value - low) / (high - low) * 180;
+            for (let i = 0; i <= 4; i++) {
+                const value = low + (high - low) * i / 4;
+                add('line', { x1: '55', x2: '695', y1: String(y(value)), y2: String(y(value)), stroke: 'currentColor', opacity: '.15' });
+                add('text', { x: '4', y: String(y(value) + 5), fill: 'currentColor', 'font-size': '14' }, value.toFixed(2));
+            }
+            for (const [key, color] of [['two', '#2563eb'], ['ten', '#d97706']] as const)
+                add('polyline', { points: recent.map(row => `${x(row.date)},${y(row[key])}`).join(' '), fill: 'none', stroke: color, 'stroke-width': '3' });
+            add('text', { x: '55', y: '230', fill: 'currentColor', 'font-size': '14' }, recent[0].date);
+            add('text', { x: '695', y: '230', fill: 'currentColor', 'font-size': '14', 'text-anchor': 'end' }, last.date);
+            const body = get<HTMLTableSectionElement>('[data-rows]'); body.replaceChildren();
+            for (const row of rows.slice(-10)) {
+                const tr = document.createElement('tr');
+                for (const value of [row.date, row.two.toFixed(2), row.ten.toFixed(2), ((row.ten - row.two) * 100).toFixed(1)]) {
+                    const td = document.createElement('td'); td.textContent = value; tr.append(td);
+                }
+                body.append(tr);
+            }
+            output.hidden = false;
+            status.textContent = ko ? `계산 완료 · 마지막 관측일 ${last.date} · 일별 발표 자료이며 실시간 시세가 아닙니다.` : `Complete · last observation ${last.date} · published daily data, not live quotes.`;
+        } catch (error) {
+            status.textContent = `${ko ? '실행 실패' : 'Could not run'}: ${error instanceof Error ? error.message : String(error)} ${ko ? 'DGS2·DGS10이 포함된 FRED CSV를 확인하고 다시 실행하세요.' : 'Check the FRED CSV includes DGS2 and DGS10, then retry.'}`;
+        } finally { button.disabled = false; lab.removeAttribute('aria-busy'); }
+    });
+}
+</script>
+<style>
+.yield-lab { border: 1px solid var(--border-color, #8886); border-radius: 12px; padding: 1.25rem; margin-bottom: 2.5rem; }
+.yield-lab h2 { margin-top: 0; }
+.yield-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 1rem; }
+.yield-controls label { display: grid; gap: .4rem; min-width: 0; max-width: 100%; }
+.yield-controls select, .yield-controls input, .yield-controls button { font: inherit; max-width: 100%; }
+.yield-controls select { padding: .5rem; color: inherit; background: var(--background-color, transparent); }
+.yield-controls button { padding: .65rem 1rem; border: 0; border-radius: 6px; background: #2563eb; color: white; cursor: pointer; }
+.yield-controls button:disabled { opacity: .6; cursor: wait; }
+.yield-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .5rem; }
+.yield-metrics p { margin: 0; padding: .65rem; border: 1px solid #8885; border-radius: 6px; }
+figure { margin: 1rem 0; } svg { width: 100%; height: auto; } figcaption { font-size: .9rem; }
+.yield-table { overflow-x: auto; } table { width: 100%; font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+</style>

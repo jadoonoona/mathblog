@@ -3,7 +3,7 @@ layout: '../../../layouts/YieldCurvePost.astro'
 lang: 'ko'
 title: '채권금리로 주식시장을 읽을 수 있을까?'
 date: '2026-11-28'
-description: '2년·10년 금리로 구분하는 수익률곡선의 네 국면과 주식에 우호적인 불 스티프너의 조건.'
+description: '2년·10년 금리로 주식시장의 방향을 예측할 수 있을까.'
 tags: ['수익률곡선', '채권', '주식', '거시경제']
 ---
 

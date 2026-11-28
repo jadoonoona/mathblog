@@ -68,9 +68,51 @@ tags: ['finance']
 
 수학·통계·컴퓨터공학 글은 `src/pages/projects/mathematics/`에 추가합니다. `layout: '../../../layouts/BlogPost.astro'`, `section: 'mathematics'`, `category: 'Linear algebra'` 등의 메타데이터를 지정하면 영어·한국어 프로젝트 카테고리 목록에 자동으로 표시됩니다. 기존 `/math-notes/` 주소는 새 프로젝트 주소로 연결됩니다.
 
+예를 들어 `src/pages/projects/mathematics/vector-dot-product.md`를 다음처럼 작성합니다. 인라인 수식은 `$...$`, 별도 줄의 수식은 `$$...$$`로 감쌉니다.
+
+```markdown
+---
+layout: '../../../layouts/BlogPost.astro'
+section: 'mathematics'
+title: '벡터의 내적'
+date: '2026-11-28'
+description: '내적의 정의와 두 벡터 사이의 각도'
+category: 'Linear algebra'
+tags: ['linear-algebra', 'vectors']
+---
+
+벡터 $u$와 $v$의 내적은 다음과 같습니다.
+
+$$
+u \cdot v = \sum_{i=1}^{n} u_i v_i
+$$
+```
+
+한국어 번역은 같은 파일명으로 `src/pages/ko/projects/mathematics/vector-dot-product.md`에 추가하고, `layout`을 `'../../../../layouts/BlogPost.astro'`로 변경합니다. 한국어 카테고리는 같은 파일명의 번역이 있으면 해당 글을, 없으면 원문을 표시합니다.
+
 `hidden: true`는 목록과 사이드바에서만 제외합니다. 해당 페이지는 계속 빌드되어 URL로 접근할 수 있으므로 비공개 자료 보관 용도로 사용하지 않습니다.
 
 이미지는 `public/images/blog/`에 저장합니다. Markdown에서는 `/mathblog/images/blog/filename.png`처럼 배포 base를 포함하고, Astro 컴포넌트에서는 `import.meta.env.BASE_URL`을 사용합니다. 배포 경로를 바꾸면 Markdown의 이미지 경로도 확인해야 합니다.
+
+예를 들어 `public/images/blog/vector-diagram.png`를 추가했다면 Markdown 본문에서는 다음처럼 삽입합니다.
+
+```markdown
+![두 벡터 사이의 각도를 나타낸 그림](/mathblog/images/blog/vector-diagram.png)
+```
+
+`.astro` 페이지나 컴포넌트에서는 다음처럼 작성합니다.
+
+```astro
+<img
+  src={`${import.meta.env.BASE_URL}images/blog/vector-diagram.png`}
+  alt="두 벡터 사이의 각도를 나타낸 그림"
+  width="800"
+  height="450"
+  loading="lazy"
+/>
+```
+
+`width`와 `height`는 실제 이미지 크기에 맞춥니다.
 
 인터랙티브 글은 `.astro` 페이지와 별도 컴포넌트·데이터로 구성됩니다. `.astro` 파일을 추가하는 것만으로 Markdown 기반 블로그 목록에 등록되지는 않으므로 해당 목록의 메타데이터도 연결해야 합니다. 식당 기록 입력 규칙은 [식당 데이터 안내](src/data/korean-restaurants/README.md)를 참고하세요.
 
@@ -81,6 +123,31 @@ tags: ['finance']
 ### 프로젝트·연구
 
 프로젝트 페이지는 `src/pages/projects/`, 한국어 대응 페이지는 `src/pages/ko/projects/`에 있습니다. 프로젝트 목록은 `src/data/home.ts`와 `src/data/home-ko.ts`에서 관리합니다.
+
+새 프로젝트 페이지를 만든 뒤 `src/data/home.ts`의 `FEATURED_PROJECTS` 배열에 다음 형태의 객체를 추가합니다. 아래 예시는 `src/pages/projects/portfolio-analysis.astro` 페이지가 있을 때의 등록 방법입니다.
+
+```typescript
+{
+    number: '07',
+    title: 'Portfolio Analysis',
+    description: 'Compare portfolio returns and risk.',
+    tags: ['Finance', 'Portfolio'],
+    link: 'projects/portfolio-analysis/',
+    linkLabel: 'Open analysis',
+    category: 'finance',
+    status: 'Interactive',
+},
+```
+
+`category`는 `mathematics`, `finance`, `app-web` 중 해당 분야를 사용합니다. 내부 `link`에는 `/mathblog/`를 붙이지 않고 위 예시처럼 상대 경로를 넣습니다. 한국어 목록에도 표시하려면 `src/data/home-ko.ts`의 `FEATURED_PROJECTS_KO` 배열에 제목·설명을 번역한 객체를 추가합니다. 한국어 페이지가 있으면 `link: 'ko/projects/portfolio-analysis/'`로 연결하고, 없으면 원문 경로를 사용합니다. Mathematics의 Markdown 글은 카테고리 목록에 자동 등록되므로 일반적인 노트 추가에는 이 수동 등록이 필요하지 않습니다.
+
+수정 후 다음 명령으로 빌드하고 미리보기에서 새 페이지, 이미지와 목록 링크를 확인합니다.
+
+```sh
+npm run build
+npm run preview
+# http://localhost:4321/mathblog/
+```
 
 연구 데이터 재생성과 별도 검증에는 Python 환경이 필요합니다. 설치 방법, 데이터 출처·기준일과 분석 한계는 각 문서를 확인하세요. 저장된 결과가 현재 시점의 시장 데이터로 자동 갱신되지는 않습니다.
 

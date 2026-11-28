@@ -7,6 +7,7 @@ export const INTEREST_AREAS_KO: InterestArea[] = [
 ];
 
 export const FEATURED_PROJECTS_KO: FeaturedProject[] = [
+    { number: '07', title: '채권금리로 주식시장을 읽을 수 있을까?', description: '2년·10년 수익률곡선의 네 국면과 성장·고용이 유지될 때 불 스티프너가 주식에 우호적일 수 있는 이유를 살펴봅니다.', tags: ['금융', '수익률곡선', '주식'], link: 'ko/projects/bond-yields-and-equities/', linkLabel: '프레임워크 읽기', category: 'finance', status: '학습 프로젝트 · 시나리오 분석' },
     { number: '06', title: '시장 벤치마크를 이기는데 기여한 요소들은 무엇이었을까 - Brinson 모델을 통해 알아보자', description: '비중과 수익률을 조정하며 배분·선택·상호작용 효과를 분해하고, BHB·BF 비교와 Python 재현을 실험합니다.', tags: ['금융', '성과 요인 분석', 'Python'], link: 'ko/projects/brinson-attribution/', linkLabel: '글 읽기', category: 'finance', status: '인터랙티브 · BHB / BF' },
     { number: '05', title: '순전파와 역전파', description: '간단한 로지스틱 회귀 예제로 순전파, 역전파를 간단히 설명하는 수학 노트입니다.', tags: ['머신러닝', '미분', '로지스틱 회귀'], link: 'projects/mathematics/forward-and-backpropagation/', linkLabel: '노트 읽기', category: 'mathematics', status: '학습 노트 · 2026년 11월 12일' },
     { number: '01', title: '호텔 자산 관리 및 자본적 지출 투자 분석', description: '객실 요금, 점유율, 매출과 EBITDA를 비교하는 호텔 운영 모델입니다.', tags: ['금융', '호텔', '모델링'], link: 'ko/projects/hotel-asset-management/', linkLabel: '글 읽기', category: 'finance', status: '1–5단계 공개' },

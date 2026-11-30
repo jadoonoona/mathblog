@@ -16,7 +16,7 @@ const percent = (n: number) => `${f(n * 100)}%`;
 const up = study.events.filter(e => e.return_pct > 0).length;
 const extended = study.events.filter(e => e.calendar_gap_days > 1);
 const title = t('How Unusual Is the Nasdaq’s Move After a U.S. Midterm Election?', '미국 중간선거 다음 날, 나스닥은 평소보다 크게 움직일까?');
-const mathUrl = `${base}${ko ? 'ko/' : ''}projects/mathematics/`;
+const financeUrl = `${base}${ko ? 'ko/' : ''}projects/finance/`;
 const figure = (name: string) => `${base}images/projects/nasdaq-midterms/${name}.svg`;
 const data = (name: string) => `${base}data/nasdaq-midterms/${name}`;
 ---
@@ -25,7 +25,7 @@ const data = (name: string) => `${base}data/nasdaq-midterms/${name}`;
     <div class="page-container">
         <div class="post-content">
             <div class="post-header">
-                <a href={mathUrl} class="back-link">← {t('Mathematics & Statistics and Computer Science', '수학과 통계')}</a>
+                <a href={financeUrl} class="back-link">← {t('Finance projects', 'Finance 프로젝트')}</a>
                 <h1 class="post-title">{title}</h1>
                 <div class="post-meta"><time datetime={study.provenance.as_of}>{study.provenance.as_of}</time><span class="tag">Probability & Statistics</span><span class="tag">Financial Risk</span></div>
             </div>
@@ -134,7 +134,7 @@ python research/nasdaq-midterms/analyze.py --fetch --as-of 2026-11-06
 npm run build`}</code></pre>
                 <p>{t('Research code and methodology:','연구 코드와 방법론:')} <a href="https://github.com/jadoonoona/mathblog/tree/main/research/nasdaq-midterms">research/nasdaq-midterms</a>.</p>
             </article>
-            <div class="post-footer"><a href={mathUrl} class="back-link">← {t('Mathematics & Statistics and Computer Science','수학과 통계')}</a></div>
+            <div class="post-footer"><a href={financeUrl} class="back-link">← {t('Finance projects', 'Finance 프로젝트')}</a></div>
         </div>
     </div>
 </Layout>

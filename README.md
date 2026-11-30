@@ -1,6 +1,6 @@
 # Jamon's blog
 
-금융·수학에 관한 글, 학습 노트와 인터랙티브 분석 도구를 모은 개인 블로그입니다. [Astro Scholar](https://github.com/whydevils/astro-scholar)를 바탕으로 Astro와 TypeScript로 구현했습니다.
+금융·수학에 관한 글, 학습 노트와 다양한 주제를 담은 블로그입니다. [Astro Scholar](https://github.com/whydevils/astro-scholar)를 바탕으로 Astro와 TypeScript로 구현했습니다.
 
 - 사이트: [jadoonoona.github.io/mathblog](https://jadoonoona.github.io/mathblog/)
 - 한국어 홈: [jadoonoona.github.io/mathblog/ko](https://jadoonoona.github.io/mathblog/ko/)

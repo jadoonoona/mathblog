@@ -14,6 +14,7 @@ export interface Website {
 
 // Starter entries, not personal recommendations. Add entries here without changing the UI.
 export const websites: Website[] = [
+    { id: 'bis-credit-gaps', title: 'BIS 신용갭 (Credit-to-GDP gaps)', url: 'https://data.bis.org/topics/CREDIT_GAPS', description: '국제결제은행(BIS)의 국가별 GDP 대비 신용갭 데이터. GDP 대비 신용 비율과 장기 추세의 차이를 통해 과도한 신용 축적을 살펴볼 수 있습니다.', category: '금융·경제', tags: ['데이터', '통계', '리서치'], thumbnail: '', addedAt: '2026-12-01' },
     { id: 'seoul-open-api', title: '서울 열린데이터광장 Open API 이용안내', url: 'https://data.seoul.go.kr/together/guide/useGuide.do', description: '서울 열린데이터광장의 공공데이터 Open API 이용안내. 인증키 신청 방법, 언어별 샘플 코드와 활용 동영상 가이드를 제공합니다.', category: '데이터·시각화', tags: ['데이터', '공공데이터', 'API', '문서'], thumbnail: '', addedAt: '2026-12-01' },
     { id: 'reb-open-api', title: '한국부동산원 부동산통계 Open API', url: 'https://www.reb.or.kr/r-one/portal/openapi/openApiIntroPage.do', description: '한국부동산원의 부동산통계 Open API 안내. 제공 API 목록, 인증키 발급과 개발가이드를 확인할 수 있습니다.', category: '부동산', tags: ['부동산', '통계', '공공데이터', 'API'], thumbnail: '', addedAt: '2026-12-01' },
     { id: 'kosis', title: 'KOSIS 국가통계포털', url: 'https://kosis.kr/index/index.do', description: '인구, 고용, 물가 등 다양한 분야의 국가통계를 검색하는 포털. 국내·국제 통계와 지역별 지표를 통계표와 시각화로 살펴볼 수 있습니다.', category: '데이터·시각화', tags: ['데이터', '통계', '공공데이터', '시각화'], thumbnail: '', addedAt: '2026-11-27' },
@@ -42,6 +43,7 @@ export const websites: Website[] = [
 
 // Keep stable IDs so favorites are shared between the two language versions.
 const englishEntries: Record<string, { title?: string; description: string }> = {
+    'bis-credit-gaps': { title: 'BIS Credit-to-GDP Gaps', description: 'Credit-to-GDP gap data by economy from the Bank for International Settlements (BIS). Explore the difference between credit-to-GDP ratios and their long-run trends to assess excessive credit build-up.' },
     'seoul-open-api': { title: 'Seoul Open Data Plaza Open API Guide', description: 'A guide to using Seoul Open Data Plaza’s public data APIs, including authentication key applications, code samples in several languages and video tutorials.' },
     'reb-open-api': { title: 'Korea Real Estate Board Statistics Open API', description: 'An introduction to the Korea Real Estate Board’s real estate statistics Open API, with links to available APIs, authentication keys and developer guides.' },
     kosis: { title: 'Korean Statistical Information Service (KOSIS)', description: 'Search national statistics on population, employment, prices and other topics. Explore domestic and international statistics and regional indicators through tables and visualizations.' },

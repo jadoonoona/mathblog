@@ -11,7 +11,7 @@ const dateStr = new Date(frontmatter.date).toLocaleDateString(ko ? 'ko-KR' : 'en
 });
 ---
 
-<Layout lang={lang} pageTitle={frontmatter.title} description={frontmatter.description} mainClass={frontmatter.interactive ? 'finance-interactive-main' : undefined}>
+<Layout lang={lang} pageTitle={frontmatter.title} description={frontmatter.description} mainClass={`article-main${frontmatter.interactive ? ' finance-interactive-main' : ''}`}>
     <div class:list={['page-container', { 'finance-interactive': frontmatter.interactive }]}>
         <div class="post-content">
             <div class="post-header">

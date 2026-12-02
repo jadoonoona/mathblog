@@ -241,7 +241,7 @@
     font-style: italic;
     line-height: 1.6;
     margin: 0;
-    max-width: 680px;
+    max-width: none;
 }
 
 /* ==========================================================================
@@ -249,10 +249,23 @@
    ========================================================================== */
 
 .post-body {
-    max-width: 680px;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
     font-size: 1.05rem;
     line-height: 1.8;
     color: var(--color-text);
+}
+
+/* Let article headers and prose share the available viewport width. */
+main.article-main,
+main.article-main > .page-container {
+    max-width: none;
+}
+
+.article-main .post-content {
+    width: 100%;
+    min-width: 0;
 }
 
 .post-body p {

@@ -377,6 +377,21 @@ main.article-main > .page-container {
     padding: 0.85rem 1.1rem;
 }
 
+.post-body .input-example-table table {
+    min-width: 36rem;
+    table-layout: fixed;
+}
+
+.post-body .input-example-table th,
+.post-body .input-example-table td {
+    padding: 0.85rem 1.1rem;
+}
+
+.post-body .input-example-table th:first-child,
+.post-body .input-example-table th:last-child {
+    width: 25%;
+}
+
 .post-body img {
     width: 100%;
     border-radius: 6px;

@@ -3,7 +3,7 @@ layout: '../../layouts/FinancePost.astro'
 lang: 'ko'
 title: '한국과 미국의 신용 금리 성장률로 읽는 한국 부동산 경기'
 date: '2026-12-02'
-description: 'BIS와 FRED 원자료 그래프를 해설하고 대출 부담, 소득 전망, 한국 주택시장의 거래심리로 연결하는 과제.'
+description: '한국 주택시장의 거래심리 분석.'
 tags: ['부동산', 'BIS', 'FRED', '거시경제']
 ---
 

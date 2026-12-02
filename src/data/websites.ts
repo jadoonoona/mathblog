@@ -14,6 +14,7 @@ export interface Website {
 
 // Starter entries, not personal recommendations. Add entries here without changing the UI.
 export const websites: Website[] = [
+    { id: 'molit-reits', title: '국토교통부 리츠정보시스템', url: 'https://reits.molit.go.kr/pub/main/mainPage', description: '국토교통부가 주관하고 한국부동산원이 운영하는 리츠정보시스템. 리츠 조회, 공시·투자보고서, 상장리츠 현황, 공모일정과 리츠 통계를 확인할 수 있습니다.', category: '부동산', tags: ['부동산', '데이터', '통계', '리서치'], thumbnail: '', addedAt: '2026-12-02' },
     { id: 'khi-housing-outlook-2026', title: '주택산업연구원 2026년 주택시장 전망', url: 'https://www.khi.re.kr/info/info3.php?boardid=board4&mode=view&idx=44&sk=&sw=&offset=', description: '주택산업연구원이 2025년 12월 발표한 2026년 주택시장 전망. 주택시장 전망과 정책방향 보고서 및 보도자료 PDF를 확인할 수 있습니다.', category: '부동산', tags: ['부동산', '리서치'], thumbnail: '', addedAt: '2026-12-02' },
     { id: 'lhri-real-estate-market-trends', title: 'LH토지주택연구원 부동산시장 동향', url: 'https://lhri.lh.or.kr/web/pblictn/PblictnList.do?menuIdx=347&pblictnCode=ESTATE_MRKT', description: 'LH토지주택연구원의 부동산시장 동향 보고서 모음. 부동산경제, 주택 매매·전월세, 주택 공급과 토지시장 동향 및 통계표를 살펴볼 수 있습니다.', category: '부동산', tags: ['부동산', '리서치', '통계'], thumbnail: '', addedAt: '2026-12-02' },
     { id: 'hana-real-estate-outlook-2025', title: '하나금융연구소 2025년 부동산시장 전망', url: 'https://www.hanaif.re.kr/boardDetail.do?hmpeSeqNo=36300', description: '하나금융연구소가 2024년 10월 발표한 2025년 부동산시장 전망 보고서. 부동산시장 전망과 공급·수요·정책 관련 분석 및 PDF를 확인할 수 있습니다.', category: '부동산', tags: ['부동산', '리서치'], thumbnail: '', addedAt: '2026-12-02' },
@@ -47,6 +48,7 @@ export const websites: Website[] = [
 
 // Keep stable IDs so favorites are shared between the two language versions.
 const englishEntries: Record<string, { title?: string; description: string }> = {
+    'molit-reits': { title: 'MOLIT REITs Information System', description: 'A REITs information portal overseen by Korea’s Ministry of Land, Infrastructure and Transport and operated by the Korea Real Estate Board. Search REITs, disclosures and investment reports, listed REITs, public offering schedules and statistics.' },
     'khi-housing-outlook-2026': { title: 'Korea Housing Institute 2026 Housing Market Outlook', description: 'The Korea Housing Institute’s 2026 housing market outlook, published in December 2025, with downloadable PDFs of the market outlook and policy directions report and its press release.' },
     'lhri-real-estate-market-trends': { title: 'LH Land & Housing Research Institute Real Estate Market Trends', description: 'A collection of real estate market reports from the LH Land & Housing Research Institute, covering economic conditions, housing sales and rentals, housing supply, land markets and statistical tables.' },
     'hana-real-estate-outlook-2025': { title: 'Hana Institute of Finance 2025 Real Estate Market Outlook', description: 'A 2025 real estate market outlook published by Hana Institute of Finance in October 2024, covering market prospects, supply, demand and policy, with a downloadable PDF.' },

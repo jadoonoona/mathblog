@@ -1,28 +1,52 @@
-# DART 재무자료 수집과 배포
+# 서버 없는 상장 리츠 위험 수익 분석
 
-저장소 Actions Secret `DART_API_KEY`를 배포 워크플로의 수집 단계에만 전달한다.
-Python 표준 라이브러리로 2개 기업 × 3개 연도, 총 6회 요청한다.
-코드의 COMPANIES와 YEARS로 대상 범위를 변경한다. 12월 결산 기업의 완료된
-사업연도를 비교하며 신규 연도를 자동으로 추가하지 않는다.
+## 사용자 흐름
 
-수집은 push 및 Actions의 수동 실행 때 수행한다. 정기 실행은 설정하지 않았다.
-인증·네트워크·데이터 오류 시 배포를 중단하고 기존 온라인 사이트를 유지한다.
-누락 금액은 null이며 연결 계정이 없는 회사는 별도 자료로 자동 대체하지 않는다.
+1. 프로젝트 페이지에서 종목코드 6자리와 선택 DART 고유번호 8자리를 입력한다.
+2. 맞춤 Colab 노트북(.ipynb) 또는 Colab용 Python 코드를 내려받는다.
+3. Colab에 노트북을 업로드하고 보안 비밀 DART_API_KEY를 등록한 뒤 실행한다.
+4. 결산기별 CSV, 8개 차트 HTML, 웹페이지용 JSON이 생성된다.
+5. 페이지에서 결과 JSON을 불러와 차트·표를 표시한다. 파일은 브라우저에서만 읽는다.
 
-로컬 실행은 환경변수 DART_API_KEY가 설정된 환경에서
-`python3 scripts/fetch_dart.py`를 사용한다. .env를 자동 로드하지 않는다.
-Secret 값이나 전체 요청 URL, 원본 API 응답은 로그에 남기지 않는다.
+웹페이지는 DART를 직접 호출하지 않는다. 별도 API 서버·호스팅·공개 API 키가 없다.
+GitHub Actions Secret은 Colab에 전달되지 않으므로 사용자가 별도 등록해야 한다.
 
-공개 파일은 `public/data/dart-financials.json`이다. 배포 때 생성되는 결과는
-Git 커밋에 자동 저장하지 않고 빌드 출력과 dart-public-data 아티팩트에 포함한다.
-저장소의 빈 JSON은 로컬 미수집 상태를 나타낸다. 아티팩트를 다운로드하면
-동일한 데이터를 이용해 로컬 화면을 확인할 수 있다.
+## 파일
 
-검증:
+- scripts/reit_analysis.py: 표준 라이브러리 기반 DART 수집·재무·주가 계산.
+- scripts/reit_plotting.py: 제공된 Colab 코드의 Plotly 4행 2열 차트·파일 저장 부분.
+- scripts/build_reit_notebook.py: 위 코드를 Colab 입력·실행 코드와 합쳐 다운로드 파일 생성.
+- public/notebooks/reit-risk-return.ipynb 및 .py: 브라우저에서 종목코드만 바꿔 내려받는 원본.
+- src/lib/reit-client.ts: 노트북 생성, 로컬 JSON 읽기, 차트와 다운로드.
+- src/lib/reit-dashboard.ts: 결과 형식 검증, 8개 패널 정의, CSV 생성.
+
+분석 코드를 변경한 경우 `python3 -B scripts/build_reit_notebook.py`로 노트북을 재생성한다.
+생성 파일에는 사용자 키나 실행 결과가 포함되지 않는다.
+
+## 계산과 첨부 코드 대비 변경
+
+- 최근 2년의 사업보고서(A001)를 결산월별로 묶어 최종 접수번호만 남긴다.
+- 종목코드는 전체 공시 반복 탐색 대신 공식 corpCode.xml 기업목록에서 매칭한다.
+- XBRL은 단일 원화·회계기준·현재 기간을 유지한다. 세그먼트와 다른 기간은 섞지 않는다.
+  연결 → 기본 컨텍스트 → 별도 순이며 기본 컨텍스트는 원문 확인이 필요하다.
+- 원본 실패 시 전체 재무제표 API를 CFS → OFS로 시도하고 접수번호 일치를 확인한다.
+- 회계기간은 XBRL에서 계산하며 대체 API는 보고서 간격으로 추정한다.
+  보고서가 하나면 12개월 가정이며 추정 여부를 표시한다.
+- 첨부 코드의 기말자본·자산 기준 ROE·ROA 연환산, FFO 근사, 금융비용 기준 이자보상 유지.
+  0 이하 분모는 비율을 null로 표시한다. 공식 FFO는 아니다.
+- 차입금 전체 계정과 세부항목의 명백한 중복을 제거한다. 여전히 계정명 기반 근사다.
+- FDR 배당 제외 가격수익률, 표본 표준편차(252일), MDD, 60거래일 변동성을 계산한다.
+  주가 실패 시 재무만 제공한다. 결측값은 0으로 바꾸지 않는다.
+- HTML 차트는 Plotly CDN을 사용한다. 원본 요청 URL과 키는 출력하지 않는다.
+
+## 검증
 
 ```sh
-python3 -m unittest discover -s scripts -p 'test_fetch_dart.py'
+python3 -B -m unittest discover -s scripts -p 'test_reit_analysis.py'
+npm test
 npm run build
 ```
 
-공식 계정 정의: https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS003&apiId=2019016
+scripts/fetch_dart.py와 test_fetch_dart.py는 이전 기업 비교 구현이며
+현재 사이트 빌드에서는 실행하지 않는다. public/data/dart-financials.json도
+이전 구조의 레거시 스냅샷으로, 현재 리츠 포스팅은 사용하지 않는다.

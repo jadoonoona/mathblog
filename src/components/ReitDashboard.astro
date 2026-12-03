@@ -1,0 +1,46 @@
+<section id="reit-app">
+    <form id="reit-form">
+        <label>종목코드<input id="stock-code" name="stockCode" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required value="395400" aria-describedby="stock-help" /></label>
+        <label>DART 고유번호 (선택)<input id="corp-code" name="corpCode" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" placeholder="모르면 비워두세요" /></label>
+        <button type="submit">맞춤 Colab 노트북 다운로드</button>
+        <button type="button" id="download-python">Python 코드 다운로드</button>
+    </form>
+    <p id="stock-help">예: SK리츠 395400. 종목코드는 0을 포함한 숫자 6자리입니다. 입력한 코드가 노트북에 반영됩니다. 자료 수집은 Colab에서 실행하며 이 페이지에서는 DART를 직접 조회하지 않습니다.</p>
+    <pre><code id="reit-input-preview">STOCK_CODE = '395400'\nCORP_CODE = ''</code></pre>
+    <p><a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Google Colab 열기</a>에서 내려받은 노트북을 업로드하세요. 보안 비밀 <code>DART_API_KEY</code>를 등록하고 모든 셀을 순서대로 실행하면 됩니다.</p>
+    <label class="upload">Colab 결과 JSON 불러오기<input id="reit-upload" type="file" accept=".json,application/json" aria-describedby="upload-help" /></label>
+    <p id="upload-help">Colab에서 내려받은 <code>reit_종목코드_data.json</code>을 선택하세요. 파일은 이 브라우저에서만 읽으며 서버로 전송하지 않습니다.</p>
+    <p id="reit-status" role="status" aria-live="polite">종목코드 입력 → 맞춤 노트북 다운로드 → Colab 실행 → 결과 JSON 불러오기</p>
+    <section id="reit-results" hidden aria-labelledby="reit-result-title">
+        <h2 id="reit-result-title"></h2><p id="reit-meta"></p>
+        <div id="reit-kpis" class="kpis"></div><ul id="reit-warnings"></ul>
+        <div class="downloads"><button id="reit-csv" type="button">재무지표 CSV</button><button id="reit-html" type="button">대시보드 HTML</button><button id="reit-json" type="button">전체 자료 JSON</button></div>
+        <div class="reit-charts">
+            {['[수익] 결산기별 실적', '[수익] ROE·ROA·영업이익률', '[수익] FFO 근사와 배당금 지급', '[수익] 주가 누적수익률', '[위험] 부채비율과 차입금/총자산', '[위험] 이자보상배율', '[위험] 주가 고점 대비 낙폭', '[위험] 60일 롤링 변동성'].map((title, index) => (
+                <section class="chart-panel"><h3>{title}</h3><div id={`reit-chart-${index}`} class="chart" role="img" aria-label={`${title} 차트. 정확한 값은 표와 다운로드 자료에서 확인할 수 있습니다.`}></div></section>
+            ))}
+        </div>
+        <h2>결산기별 재무지표</h2><p>금액은 억 원입니다. CSV·JSON은 원 단위입니다. 연결·별도 기준과 회계기간 추정 여부를 함께 확인하세요.</p>
+        <div class="note-table-scroll" tabindex="0" role="region" aria-label="결산기별 재무지표"><table id="reit-table"></table></div>
+    </section>
+</section>
+<script>
+    import '../lib/reit-client';
+</script>
+<style>
+    form { display:flex; flex-wrap:wrap; align-items:end; gap:1rem; padding:1.5rem; background:var(--color-bg-alt); border:1px solid var(--color-border); border-radius:0.6rem; }
+    label { display:grid; gap:0.5rem; flex:1 1 12rem; font-weight:600; }
+    input,button { font:inherit; padding:0.75rem 1rem; border:1px solid var(--color-border); border-radius:0.4rem; color:var(--color-text); background:var(--color-bg); }
+    input { min-width:0; width:100%; } button { cursor:pointer; } button:disabled { opacity:0.6; cursor:wait; }
+    input:focus-visible,button:focus-visible { outline:2px solid var(--color-accent); outline-offset:3px; }
+    #reit-status { padding:1rem; margin:1.5rem 0; border-left:3px solid var(--color-accent); }
+    .downloads { display:flex; flex-wrap:wrap; gap:0.75rem; margin:1.5rem 0; }
+    .reit-charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.25rem; margin:2rem 0; }
+    .chart-panel { min-width:0; padding:1rem; border:1px solid var(--color-border); border-radius:0.5rem; background:white; color:#162c40; }
+    .chart-panel h3 { font-size:1rem; margin:0 0 1rem; } .chart { min-height:360px; width:100%; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:0.75rem; }
+    .kpis :global(div) { display:grid; gap:0.5rem; padding:1rem; border:1px solid var(--color-border); border-radius:0.5rem; }
+    .kpis :global(span) { font-size:0.9rem; color:var(--color-text-muted); } .kpis :global(strong) { font-size:1.4rem; }
+    #reit-table :global(th),#reit-table :global(td) { min-width:11rem; }
+    @media(max-width:900px){.reit-charts{grid-template-columns:1fr;}}
+</style>

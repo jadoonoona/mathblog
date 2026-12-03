@@ -1,104 +1,53 @@
 ---
 import FinancePost from '../../layouts/FinancePost.astro';
-import data from '../../../public/data/dart-financials.json';
-
-type RecordRow = { corpCode: string; company: string; year: number; revenue: number | null; operatingProfit: number | null; receiptNo: string | null; currency: string; basis: string };
-const records = data.records as RecordRow[];
-const companies = [...new Set(records.map(row => row.company))];
-const format = (value: number | null) => value === null ? '자료 없음' : (value / 100_000_000).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
-const margin = (row: RecordRow) => row.revenue && row.operatingProfit !== null ? `${(row.operatingProfit / row.revenue * 100).toFixed(2)}%` : '계산 불가';
+import ReitDashboard from '../../components/ReitDashboard.astro';
+import pythonCode from '../../../public/notebooks/reit-risk-return.py?raw';
 const frontmatter = {
-    title: 'DART 기업 재무 비교', lang: 'ko', date: '2026-12-03',
-    description: '삼성전자와 현대자동차의 연간 연결 매출·영업이익을 공시 원문과 함께 비교합니다.',
-    tags: ['DART', '기업 재무', '데이터 분석'],
+    title: '상장 리츠 위험 수익 분석 대시보드', lang: 'ko', date: '2026-12-03',
+    description: '종목코드로 맞춤 Colab 코드를 만들고 최근 2년의 리츠 재무·주가 위험 수익을 분석합니다.',
+    tags: ['리츠', 'DART', 'XBRL', '위험·수익 분석'],
 };
 ---
 
 <FinancePost frontmatter={frontmatter}>
-    <p>삼성전자와 현대자동차의 <strong>2023~2025년 사업보고서 연결재무제표</strong>를 비교합니다. 금액은 억 원, 영업이익률은 영업이익 ÷ 매출액 × 100입니다. 업종이 다른 두 회사의 이익률 차이를 기업의 우열로 해석하기보다는, 각 회사의 연도별 변화를 살펴보세요.</p>
-    <p class="data-note">자료: 금융감독원 OpenDART · 사업보고서(11011) · 연결(CFS) · 원화(KRW)<br />
-        마지막 수집: {data.fetchedAt ? new Date(data.fetchedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false }) + ' (한국시간)' : '아직 수집하지 않았습니다.'}
-    </p>
+    <p>제공된 Colab 코드를 바탕으로, DART XBRL 재무자료와 FinanceDataReader 주가를 분석하는 실습입니다. <strong>별도 API 서버 없이</strong> 종목코드를 반영한 노트북을 내려받아 Colab에서 실행하고, 결과 JSON을 이 페이지에 불러와 8개 차트로 살펴봅니다. 예시 종목은 <strong>SK리츠 395400</strong>입니다.</p>
+    <ReitDashboard />
 
-    {!records.length ? (
-        <p class="empty-state">아직 수집된 재무자료가 없습니다. 자료 수집과 배포가 완료되면 이곳에 표와 그래프가 표시됩니다.</p>
-    ) : (
-        <>
-            <label class="company-filter">기업 선택
-                <select id="dart-company">
-                    <option value="all">전체 비교</option>
-                    {companies.map(company => <option value={company}>{company}</option>)}
-                </select>
-            </label>
-            {companies.map(company => {
-                const rows = records.filter(row => row.company === company).sort((a, b) => a.year - b.year);
-                return <section class="company-panel" data-company={company} aria-label={`${company} 연간 재무자료`}>
-                    <h2>{company}</h2>
-                    <div class="charts">
-                        {(['revenue', 'operatingProfit'] as const).map(metric => {
-                            const values = rows.map(row => row[metric]).filter((v): v is number => v !== null);
-                            const low = Math.min(0, ...values);
-                            const high = Math.max(1, ...values);
-                            const x = (value: number) => 80 + (value - low) / (high - low) * 360;
-                            const title = metric === 'revenue' ? '매출액' : '영업이익';
-                            return <figure>
-                                <figcaption>{title} <span>억 원 · 각 그래프의 축 범위가 다릅니다</span></figcaption>
-                                <svg viewBox="0 0 640 200" role="img" aria-label={`${company} ${title}. 정확한 금액은 아래 표에서 확인할 수 있습니다.`}>
-                                    <line x1={x(0)} x2={x(0)} y1="12" y2="164" stroke="currentColor" />
-                                    {rows.map((row, index) => {
-                                        const value = row[metric];
-                                        return <g>
-                                            <text x="8" y={43 + index * 52}>{row.year}</text>
-                                            {value !== null && <rect x={Math.min(x(0), x(value))} y={24 + index * 52} width={Math.abs(x(value) - x(0))} height="26" fill={value < 0 ? '#b44848' : metric === 'revenue' ? '#257b9a' : '#408565'} />}
-                                            <text x="452" y={43 + index * 52}>{format(value)}</text>
-                                        </g>;
-                                    })}
-                                    <text x={x(0)} y="190" text-anchor="middle">0</text>
-                                </svg>
-                            </figure>;
-                        })}
-                    </div>
-                    <div class="note-table-scroll" tabindex="0" role="region" aria-label={`${company} 재무 비교 표`}>
-                        <table>
-                            <thead><tr><th scope="col">사업연도</th><th scope="col">매출액 (억 원)</th><th scope="col">영업이익 (억 원)</th><th scope="col">영업이익률</th><th scope="col">공시 원문</th></tr></thead>
-                            <tbody>{rows.map(row => <tr><th scope="row">{row.year}</th><td>{format(row.revenue)}</td><td>{format(row.operatingProfit)}</td><td>{margin(row)}</td><td><a href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${row.receiptNo}`} target="_blank" rel="noopener noreferrer">사업보고서</a></td></tr>)}</tbody>
-                        </table>
-                    </div>
-                </section>;
-            })}
-        </>
-    )}
+    <h2>1 DART 공시와 XBRL 수집</h2>
+    <p>종목코드에서 DART 고유번호를 찾고, 최근 2년 안에 결산일이 있는 사업보고서(A001)를 검색합니다. 같은 결산기의 정정공시는 최종 접수번호만 남깁니다. 제공된 Colab 코드의 공시 전체 페이지 탐색 대신 DART 기업목록에서 종목코드를 직접 매칭해 고유번호를 찾습니다.</p>
+    <p>각 보고서의 XBRL에서 당기 회계기간과 금액을 추출합니다. 원본 파일을 사용할 수 없으면 전체 재무제표 API로 대체하되 <strong>같은 접수번호</strong> 자료만 사용합니다. 한 보고서 안에서 연결·별도 또는 서로 다른 기간의 값을 섞지 않습니다. 연결, 기본 컨텍스트, 별도의 순서로 사용할 수 있는 기준을 선택하고 결과에 표시합니다. 기본 컨텍스트는 연결·별도 여부를 원문에서 추가 확인해야 합니다.</p>
 
-    <h2>자료를 읽는 방법</h2>
-    <ul>
-        <li>분기 실적이나 별도재무제표와 섞지 않고 연간 연결 실적을 사용합니다.</li>
-        <li>금액이 없으면 0으로 바꾸지 않고 ‘자료 없음’으로 표시합니다. 표시는 억 원 단위로 반올림하며 비율은 원 단위 자료에서 계산합니다.</li>
-        <li>각 사업연도의 당기금액을 수집합니다. 이후 공시의 전기 비교 수치와 재작성 여부가 다를 수 있으므로 공시 원문과 마지막 수집 시점을 함께 확인하세요.</li>
-        <li>방문자의 조회는 저장된 자료를 필터링합니다. DART에 실시간 요청하지 않으며, 사이트를 배포할 때 자료가 다시 수집됩니다.</li>
-    </ul>
-    <p><a href={`${import.meta.env.BASE_URL}data/dart-financials.json`} download>수집 자료 다운로드 JSON</a> · <a href="https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS003&apiId=2019016" target="_blank" rel="noopener noreferrer">DART 자료 정의</a></p>
+    <h2>2 수익 지표 계산</h2>
+    <div class="note-table-scroll" tabindex="0" role="region" aria-label="수익 지표 계산식">
+        <table><thead><tr><th>지표</th><th>계산</th><th>해석</th></tr></thead><tbody>
+            <tr><td>ROE 연환산</td><td>당기순이익 × (12 ÷ 회계기간 개월) ÷ 기말 자본 × 100</td><td>평균자본을 쓰는 ROE와 다릅니다.</td></tr>
+            <tr><td>ROA 연환산</td><td>당기순이익 × (12 ÷ 회계기간 개월) ÷ 기말 총자산 × 100</td><td>자산 대비 이익 창출 규모입니다.</td></tr>
+            <tr><td>영업이익률</td><td>영업이익 ÷ 매출액 × 100</td><td>매출에서 영업이익이 차지하는 비율입니다.</td></tr>
+            <tr><td>FFO 근사</td><td>당기순이익 + 감가상각비</td><td>매각손익 등을 조정한 공인·공시 FFO와 다를 수 있습니다.</td></tr>
+            <tr><td>FFO 배당성향</td><td>배당금 지급 절댓값 ÷ FFO 근사 × 100</td><td>배당 지급과 이익의 귀속 기간이 다를 수 있습니다.</td></tr>
+        </tbody></table>
+    </div>
+
+    <h2>3 위험 지표 계산</h2>
+    <div class="note-table-scroll" tabindex="0" role="region" aria-label="위험 지표 계산식">
+        <table><thead><tr><th>지표</th><th>계산</th><th>해석</th></tr></thead><tbody>
+            <tr><td>부채비율</td><td>부채총계 ÷ 자본총계 × 100</td><td>자기자본 대비 부채 규모입니다.</td></tr>
+            <tr><td>차입금/총자산</td><td>차입금·사채 근사 합계 ÷ 총자산 × 100</td><td>계정명으로 추출한 근사값입니다. 사용 계정 목록을 함께 제공합니다.</td></tr>
+            <tr><td>이자보상배율</td><td>영업이익 ÷ 금융비용</td><td>1배 미만은 영업이익보다 금융비용이 크다는 뜻입니다. 금융비용은 순수 이자 외 항목도 포함할 수 있습니다.</td></tr>
+        </tbody></table>
+    </div>
+    <p>차입금 계정의 총계와 세부항목 중복을 가능한 범위에서 제거하지만, 회사별 확장 계정이나 리스부채가 빠질 수 있습니다. 원 공시와 사용 계정을 확인하세요. 분모가 0 이하이거나 필수 금액이 없으면 해당 비율을 ‘자료 없음’으로 표시합니다.</p>
+
+    <h2>4 주가 위험 수익</h2>
+    <p>FinanceDataReader 종가로 일간 수익률을 구합니다. 기간 수익률은 마지막 종가 ÷ 첫 종가 − 1, 연환산 변동성은 일간 수익률의 표본 표준편차 × √252, 최대낙폭은 종가 ÷ 누적 최고 종가 − 1의 최솟값입니다. 60일 롤링 변동성은 60거래일 수익률이 쌓인 시점부터 표시합니다.</p>
+    <p><strong>배당을 포함한 총수익률이 아닙니다.</strong> 리츠는 배당 비중이 크므로 가격 수익률만으로 투자 성과를 평가하면 차이가 생깁니다. 가격의 수정 여부는 제공처에 따르며, 주가 수집이 실패하면 재무지표만 표시합니다.</p>
+
+    <h2>5 대시보드를 읽는 순서</h2>
+    <p>실적·ROE·ROA로 수익성을 살핀 뒤 FFO 근사와 배당금 지급을 비교하고, 부채비율·차입금·이자보상배율로 재무 부담을 점검합니다. 마지막으로 가격 수익률·낙폭·변동성을 함께 봅니다. 3개월·6개월 결산 리츠도 있어 회계기간을 확인해야 하며, API 대체 시에는 보고서 간격으로 추정한 기간이라는 표시를 확인하세요. 보고서가 하나뿐이면 12개월로 추정합니다.</p>
+    <p>자료 기준일은 Colab 실행 시점입니다. 이 페이지는 입력 종목을 실시간 조회하거나 리츠 여부를 자동 판별하지 않으므로, 상장리츠 목록에서 확인한 종목을 입력하세요. Colab의 보안 비밀 <code>DART_API_KEY</code>는 GitHub Actions의 Secret과 별도로 등록해야 합니다. 분석 결과에는 인증키를 포함하지 않습니다.</p>
+    <h2>6 저장과 다운로드</h2>
+    <p>분석 후 재무지표 CSV, 대시보드 HTML, 전체 자료 JSON을 내려받을 수 있습니다. 파일명에는 입력 종목코드가 포함됩니다. CSV는 원 단위 금액을 저장하며, HTML은 8개 차트를 다시 탐색할 수 있는 독립 파일입니다. HTML의 Plotly 라이브러리를 불러오려면 인터넷 연결이 필요합니다.</p>
+    <details><summary>분석 코드 전체 보기</summary><pre><code class="language-python">{pythonCode}</code></pre></details>
+    <p><a href="https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS003&apiId=2019019">DART XBRL 원본 안내</a> · <a href="https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS003&apiId=2019020">전체 재무제표 API</a> · <a href="https://github.com/FinanceData/FinanceDataReader">FinanceDataReader</a> · <a href="https://reits.molit.go.kr/pub/main/mainPage">리츠정보시스템</a> · <a href="https://github.com/jadoonoona/mathblog/blob/main/scripts/reit_analysis.py">분석 코드 Python</a></p>
 </FinancePost>
-
-<script>
-    document.querySelector<HTMLSelectElement>('#dart-company')?.addEventListener('change', (event) => {
-        const selected = (event.currentTarget as HTMLSelectElement).value;
-        document.querySelectorAll<HTMLElement>('[data-company]').forEach(panel => {
-            panel.hidden = selected !== 'all' && panel.dataset.company !== selected;
-        });
-    });
-</script>
-
-<style>
-    .data-note, .empty-state { padding: 1.2rem; background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 0.5rem; }
-    .company-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; margin: 2rem 0; font-weight: 600; }
-    select { font: inherit; padding: 0.65rem 1rem; border-radius: 0.4rem; border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); }
-    .company-panel { margin: 2.5rem 0; }
-    .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
-    figure { min-width: 0; padding: 1rem; border: 1px solid var(--color-border); border-radius: 0.5rem; }
-    figcaption { font-weight: 600; }
-    figcaption span { display: block; font-size: 0.875rem; font-weight: normal; color: var(--color-text-muted); }
-    svg { width: 100%; height: auto; margin-top: 1rem; overflow: visible; }
-    svg text { font-size: 16px; fill: var(--color-text); }
-    table { min-width: 48rem; }
-    @media (max-width: 900px) { .charts { grid-template-columns: 1fr; } }
-</style>
+<style>table { min-width:50rem; } th,td { min-width:12rem; }</style>

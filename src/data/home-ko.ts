@@ -7,7 +7,7 @@ export const INTEREST_AREAS_KO: InterestArea[] = [
 ];
 
 export const FEATURED_PROJECTS_KO: FeaturedProject[] = [
-    { number: '09', title: 'DART 기업 재무 비교', description: '삼성전자·현대자동차의 연간 연결 매출과 영업이익을 비교합니다. 공시 원문과 수집 자료도 확인할 수 있습니다.', tags: ['금융', 'DART', '재무제표'], link: 'projects/dart-financials/', linkLabel: '재무자료 보기', category: 'finance', status: '2023~2025년 사업보고서' },
+    { number: '09', title: '상장 리츠 위험 수익 분석 대시보드', description: '종목코드로 맞춤 Colab 노트북을 만들고, 결과를 불러와 리츠 재무비율·FFO 근사·주가 위험과 수익을 살펴봅니다.', tags: ['금융', 'DART', '재무제표'], link: 'projects/dart-financials/', linkLabel: '재무자료 보기', category: 'finance', status: 'Colab 분석 · 최근 2년' },
     { number: '08', title: '한국과 미국의 신용 금리 성장률로 읽는 한국 부동산 경기', description: 'BIS·FRED의 실제 비교 그래프와 강의 노트를 바탕으로 대출 부담, 소득 전망, 부동산 거래심리를 해설합니다.', tags: ['부동산', '거시경제', 'BIS', 'FRED'], link: 'projects/korea-us-macro-housing/', linkLabel: '과제 해설 읽기', category: 'finance', status: '원자료와 그래프 · 2026년 12월 2일' },
     { number: '07', title: '채권금리로 주식시장을 읽을 수 있을까?', description: '2년·10년 수익률곡선의 네 국면과 성장·고용이 유지될 때 불 스티프너가 주식에 우호적일 수 있는 이유를 살펴봅니다.', tags: ['금융', '수익률곡선', '주식'], link: 'ko/projects/bond-yields-and-equities/', linkLabel: '프레임워크 읽기', category: 'finance', status: '학습 프로젝트 · 시나리오 분석' },
     { number: '06', title: '시장 벤치마크를 이기는데 기여한 요소들은 무엇이었을까 - Brinson 모델을 통해 알아보자', description: '비중과 수익률을 조정하며 배분·선택·상호작용 효과를 분해하고, BHB·BF 비교와 Python 재현을 실험합니다.', tags: ['금융', '성과 요인 분석', 'Python'], link: 'ko/projects/brinson-attribution/', linkLabel: '글 읽기', category: 'finance', status: '인터랙티브 · BHB / BF' },

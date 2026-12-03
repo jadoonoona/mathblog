@@ -1,0 +1,40 @@
+---
+import ProjectCard from './ProjectCard.astro';
+import type { FeaturedProject } from '../data/home';
+
+const { projects, lang = 'en' } = Astro.props as { projects: FeaturedProject[]; lang?: 'en' | 'ko' };
+const base = import.meta.env.BASE_URL;
+const categories = [
+    { id: 'linear-algebra', title: 'Linear Algebra', key: 'linear algebra' },
+    { id: 'ai-modeling', title: lang === 'ko' ? 'AI 모델링' : 'AI Modeling', key: 'machine learning' },
+    { id: 'probability-and-statistics', title: 'Probability and Statistics', key: 'probability and statistics' },
+];
+const groups = categories.map(category => ({ ...category, projects: projects.filter(project => project.subcategory === category.key) }));
+const other = projects.filter(project => !categories.some(category => category.key === project.subcategory));
+if (other.length) groups.push({ id: 'other-mathematics', title: lang === 'ko' ? '기타' : 'Other', key: 'other', projects: other });
+---
+
+<nav class="math-category-nav" aria-label={lang === 'ko' ? '수학 프로젝트 소분류' : 'Mathematics project categories'}>
+    {groups.map(group => <a href={`#${group.id}`}>{group.title} <span>({group.projects.length})</span></a>)}
+</nav>
+{groups.map(group => (
+    <section class="math-category-section" aria-labelledby={group.id}>
+        <h2 id={group.id}>{group.title}</h2>
+        {group.projects.length ? (
+            <div class="project-grid">
+                {group.projects.map(project => <ProjectCard project={{ ...project, link: `${base}${project.link}` }} />)}
+            </div>
+        ) : <p>{lang === 'ko' ? '아직 등록된 글이 없습니다.' : 'No articles in this category yet.'}</p>}
+    </section>
+))}
+
+<style>
+    .math-category-nav { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 2rem 0 3rem; }
+    .math-category-nav a { padding: 0.8rem 1rem; border: 1px solid var(--home-line); border-radius: 0.4rem; color: var(--color-text); text-decoration: none; }
+    .math-category-nav a:hover { border-color: var(--home-teal); }
+    .math-category-nav a:focus-visible { outline: 2px solid var(--home-teal); outline-offset: 3px; }
+    .math-category-nav span { color: var(--home-muted); }
+    .math-category-section { margin-top: 3rem; }
+    .math-category-section h2 { scroll-margin-top: 6rem; }
+    .math-category-section .project-grid { margin-top: 1.5rem; }
+</style>

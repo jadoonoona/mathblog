@@ -30,6 +30,7 @@ export function mathematicsArticles(lang: 'en' | 'ko'): FeaturedProject[] {
             link: `${path.includes('/ko/') ? 'ko/' : ''}projects/mathematics/${path.split('/').pop()!.replace(/\.md$/, '')}/`,
             linkLabel: lang === 'ko' ? '글 읽기' : 'Read article',
             category: 'mathematics',
+            subcategory: frontmatter.category?.trim().toLowerCase(),
             status: frontmatter.date,
         }));
 }

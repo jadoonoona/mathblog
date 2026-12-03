@@ -16,6 +16,7 @@ export interface FeaturedProject {
     link: string;
     linkLabel: string;
     category: string;
+    subcategory?: string;
     featured?: boolean;
     status?: string;
 }

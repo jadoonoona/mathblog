@@ -14,12 +14,17 @@ const groups = categories.map(category => ({
 }));
 ---
 
-<nav class="finance-category-nav" aria-label={lang === 'ko' ? '금융 프로젝트 소분류' : 'Finance project subcategories'}>
-    {groups.map(group => <a href={`#${group.id}`}>{group.title} <span>({group.projects.length})</span></a>)}
-</nav>
-{groups.map(group => (
-    <section class="finance-category-section" aria-labelledby={group.id}>
-        <h2 id={group.id}>{group.title}</h2>
+<div class="finance-projects" data-finance-tabs>
+<div class="finance-category-nav" role="tablist" aria-label={lang === 'ko' ? '금융 프로젝트 소분류' : 'Finance project subcategories'}>
+    {groups.map((group, index) => (
+        <button type="button" role="tab" id={`tab-${group.id}`} aria-controls={group.id}
+            aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1}>
+            {group.title} <span>({group.projects.length})</span>
+        </button>
+    ))}
+</div>
+{groups.map((group, index) => (
+    <section class="finance-category-section" id={group.id} role="tabpanel" aria-labelledby={`tab-${group.id}`} tabindex="0" hidden={index !== 0}>
         {group.projects.length ? (
             <div class="project-grid">
                 {group.projects.map(project => <ProjectCard project={{
@@ -31,13 +36,44 @@ const groups = categories.map(category => ({
     </section>
 ))}
 
+</div>
+
+<script>
+    document.querySelectorAll<HTMLElement>('[data-finance-tabs]').forEach(root => {
+        const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+        function select(tab: HTMLButtonElement) {
+            tabs.forEach(item => {
+                const active = item === tab;
+                item.setAttribute('aria-selected', String(active));
+                item.tabIndex = active ? 0 : -1;
+            });
+            panels.forEach(panel => { panel.hidden = panel.id !== tab.getAttribute('aria-controls'); });
+        }
+        tabs.forEach((tab, index) => {
+            tab.addEventListener('click', () => select(tab));
+            tab.addEventListener('keydown', event => {
+                let next: number;
+                if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+                else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+                else if (event.key === 'Home') next = 0;
+                else if (event.key === 'End') next = tabs.length - 1;
+                else return;
+                event.preventDefault();
+                select(tabs[next]);
+                tabs[next].focus();
+            });
+        });
+    });
+</script>
+
 <style>
-    .finance-category-nav { display:flex; flex-wrap:wrap; gap:0.75rem; margin:2rem 0 3rem; }
-    .finance-category-nav a { padding:0.8rem 1rem; border:1px solid var(--home-line); border-radius:0.4rem; color:var(--color-text); text-decoration:none; }
-    .finance-category-nav a:hover { border-color:var(--home-teal); }
-    .finance-category-nav a:focus-visible { outline:2px solid var(--home-teal); outline-offset:3px; }
-    .finance-category-nav span { color:var(--home-muted); }
-    .finance-category-section { margin-top:3rem; }
-    .finance-category-section h2 { scroll-margin-top:6rem; }
+    .finance-category-nav { display:flex; flex-wrap:wrap; gap:0.75rem; margin:2rem 0; }
+    .finance-category-nav button { font:inherit; text-align:left; padding:0.8rem 1rem; border:1px solid var(--home-line); border-radius:0.4rem; background:transparent; color:var(--color-text); cursor:pointer; }
+    .finance-category-nav button:hover { border-color:var(--home-teal); }
+    .finance-category-nav button[aria-selected="true"] { border-color:var(--home-teal); background:var(--home-teal); color:white; }
+    .finance-category-nav button:focus-visible, .finance-category-section:focus-visible { outline:2px solid var(--home-teal); outline-offset:3px; }
+    .finance-category-nav span { opacity:0.75; }
+    .finance-category-section[hidden] { display:none; }
     .finance-category-section .project-grid { margin-top:1.5rem; }
 </style>

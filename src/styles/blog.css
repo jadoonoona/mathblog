@@ -377,13 +377,16 @@ main.article-main > .page-container {
     padding: 0.85rem 1.1rem;
 }
 
-.post-body .input-example-table table {
+.post-body .input-example-table table,
+.post-body .update-example-table table {
     min-width: 36rem;
     table-layout: fixed;
 }
 
 .post-body .input-example-table th,
-.post-body .input-example-table td {
+.post-body .input-example-table td,
+.post-body .update-example-table th,
+.post-body .update-example-table td {
     padding: 0.85rem 1.1rem;
 }
 

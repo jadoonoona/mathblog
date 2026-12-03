@@ -1,0 +1,43 @@
+---
+import ProjectCard from './ProjectCard.astro';
+import type { FeaturedProject } from '../data/home';
+
+const { projects, lang = 'en' } = Astro.props as { projects: FeaturedProject[]; lang?: 'en' | 'ko' };
+const base = import.meta.env.BASE_URL;
+const categories = [
+    { id: 'financial-modelling-for-real-estate', title: 'Financial Modelling for Real Estate' },
+    { id: 'research-and-analysis', title: 'Research & Analysis' },
+];
+const groups = categories.map(category => ({
+    ...category,
+    projects: projects.filter(project => (project.subcategory || 'research-and-analysis') === category.id),
+}));
+---
+
+<nav class="finance-category-nav" aria-label={lang === 'ko' ? '금융 프로젝트 소분류' : 'Finance project subcategories'}>
+    {groups.map(group => <a href={`#${group.id}`}>{group.title} <span>({group.projects.length})</span></a>)}
+</nav>
+{groups.map(group => (
+    <section class="finance-category-section" aria-labelledby={group.id}>
+        <h2 id={group.id}>{group.title}</h2>
+        {group.projects.length ? (
+            <div class="project-grid">
+                {group.projects.map(project => <ProjectCard project={{
+                    ...project,
+                    link: project.link.startsWith('http') ? project.link : `${base}${project.link}`,
+                }} />)}
+            </div>
+        ) : <p>{lang === 'ko' ? '아직 등록된 프로젝트가 없습니다.' : 'No projects in this category yet.'}</p>}
+    </section>
+))}
+
+<style>
+    .finance-category-nav { display:flex; flex-wrap:wrap; gap:0.75rem; margin:2rem 0 3rem; }
+    .finance-category-nav a { padding:0.8rem 1rem; border:1px solid var(--home-line); border-radius:0.4rem; color:var(--color-text); text-decoration:none; }
+    .finance-category-nav a:hover { border-color:var(--home-teal); }
+    .finance-category-nav a:focus-visible { outline:2px solid var(--home-teal); outline-offset:3px; }
+    .finance-category-nav span { color:var(--home-muted); }
+    .finance-category-section { margin-top:3rem; }
+    .finance-category-section h2 { scroll-margin-top:6rem; }
+    .finance-category-section .project-grid { margin-top:1.5rem; }
+</style>

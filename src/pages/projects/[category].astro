@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import { mathematicsArticles } from '../../data/mathematics';
 import ProjectCard from '../../components/ProjectCard.astro';
+import FinanceProjects from '../../components/FinanceProjects.astro';
 import MathematicsProjects from '../../components/MathematicsProjects.astro';
 import { FEATURED_PROJECTS, INTEREST_AREAS } from '../../data/home';
 import '../../styles/home.css';
@@ -34,6 +35,8 @@ const base = import.meta.env.BASE_URL;
             </div>
             {area.projectCategory === 'mathematics' ? (
                 <MathematicsProjects projects={projects} lang="en" />
+            ) : area.projectCategory === 'finance' ? (
+                <FinanceProjects projects={projects} lang="en" />
             ) : projects.length > 0 ? (
                 <div class="project-grid">
                     {projects.map(project => (

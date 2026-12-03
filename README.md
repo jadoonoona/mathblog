@@ -198,7 +198,32 @@ MIT — [LICENSE](LICENSE) 참고. 원본 템플릿 제작: [whydevils](https://
 
 ### In-page REIT analysis
 
-The REIT dashboard now calls a separate Python API and shows analysis results directly
-in the post. See [API setup and deployment](server/reit_api/README.md). Configure the
-server's `DART_API_KEY` and the site's `PUBLIC_REIT_API_URL` before enabling live use.
-Colab downloads and JSON import remain available as optional tools.
+The post loads precomputed JSON from `public/data/reits/`; no analysis API or Python
+hosting is needed. GitHub Actions attempts a refresh daily at 21:00 UTC (06:00 KST)
+and on main-branch deployments. Set the repository Actions **secret** `DART_API_KEY`.
+The key is available only to the collection step and never goes into the website.
+
+Supported stocks are configured in `src/data/reit-stocks.json` (initially SK리츠
+395400). To add a REIT, add its six-digit stock code and company name there. The
+updater writes schema-v2 snapshots and an availability index. The page automatically
+loads the selected stock, displays the actual collection time, and retains all eight
+charts and CSV/JSON/HTML downloads. Colab remains an optional advanced tool.
+
+The deployment workflow restores the last snapshot cache before collecting. A failed
+collection preserves that stock's previous snapshot and marks it as an older result;
+other stocks can still update. With no prior snapshot, the page explicitly shows
+that results are not ready. Cache eviction can remove this fallback: snapshots are
+also included in the site's deployed artifact, but are not committed to Git.
+Without the DART secret, normal site deployments still work using available snapshots.
+After registering the secret, run **Deploy to GitHub Pages** manually for the first
+collection. No `PUBLIC_REIT_API_URL` variable is used.
+
+Local collection (requires `DART_API_KEY` in the environment):
+
+```sh
+python -m pip install -r scripts/requirements-reits.txt
+python scripts/update_reits.py
+npm run build
+```
+
+Tests: `python -m unittest discover -s scripts -p 'test_*reit*.py'`.

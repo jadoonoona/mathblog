@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": null,
+  "stocks": [
+    { "stockCode": "395400", "company": "SK리츠", "available": false, "fetchedAt": null, "updateFailed": false }
+  ]
+}

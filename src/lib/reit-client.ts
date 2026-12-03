@@ -1,3 +1,4 @@
+import { loadReitSnapshot } from './reit-snapshot';
 import notebookSource from '../../public/notebooks/reit-risk-return.ipynb?raw';
 import pythonSource from '../../public/notebooks/reit-risk-return.py?raw';
 import { chartSpecs, customizeColab, metricColumns, metricsCsv, validateData, validStockCode, type ReitData } from './reit-dashboard';
@@ -49,63 +50,43 @@ async function show(data: ReitData) {
 }
 
 function inputs() {
-    const code=(document.querySelector('#stock-code') as HTMLInputElement).value.trim();
-    const corp=(document.querySelector('#corp-code') as HTMLInputElement).value.trim();
-    if(!validStockCode(code)||corp&&!/^\d{8}$/.test(corp))throw Error('종목코드 6자리와 선택 고유번호 8자리를 확인하세요.');
-    return {code,corp};
+    const code=(document.querySelector('#stock-code') as HTMLSelectElement).value;
+    if(!validStockCode(code))throw Error('종목코드 6자리를 확인하세요.');
+    return {code,corp:''};
 }
 function save(content: string,name: string,mime: string) {
     const url=URL.createObjectURL(new Blob([content],{type:mime})),a=document.createElement('a');
     a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-const apiUrl = document.querySelector<HTMLElement>('#reit-app')!.dataset.apiUrl?.replace(/\/$/, '') || '';
+const dataBase = document.querySelector<HTMLElement>('#reit-app')!.dataset.base!;
 const form = document.querySelector<HTMLFormElement>('#reit-form')!;
 let busy = false;
-if (!apiUrl) status.textContent = '온라인 분석 서버가 아직 연결되지 않았습니다. 연결 후 이 페이지에서 실행할 수 있습니다.';
-async function api(path: string, init?: RequestInit) {
-    let response: Response;
-    try { response = await fetch(apiUrl + path, {...init, signal: AbortSignal.timeout(15000)}); }
-    catch { throw Error('분석 서버에 연결하지 못했습니다. 잠시 후 다시 실행하세요.'); }
-    const body = await response.json().catch(() => null);
-    if (!response.ok) throw Error(typeof body?.detail === 'string' ? body.detail : '분석 요청에 실패했습니다. 잠시 후 다시 시도하세요.');
-    return body;
-}
-form.addEventListener('submit', async event => {
-    event.preventDefault();
+async function loadSnapshot() {
     if (busy) return;
-    if (!apiUrl) { status.textContent = '온라인 분석 서버가 아직 연결되지 않았습니다.'; return; }
     busy = true;
-    const controls = [...form.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')];
+    const controls = [...form.querySelectorAll<HTMLSelectElement | HTMLButtonElement>('select, button')];
     try {
-        const {code, corp} = inputs();
+        const {code} = inputs();
         controls.forEach(control => control.disabled = true);
         document.querySelector<HTMLInputElement>('#reit-upload')!.disabled = true;
         form.setAttribute('aria-busy', 'true');
         results.hidden = true; current = null;
-        status.textContent = '분석을 요청하고 있습니다…';
-        const job = await api('/analysis', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({stockCode: code, corpCode: corp})});
-        if (!/^[a-f0-9]{32}$/.test(job?.id)) throw Error('분석 서버 응답을 확인할 수 없습니다.');
-        const deadline = Date.now() + 20 * 60 * 1000;
-        while (Date.now() < deadline) {
-            const result = await api('/analysis/' + job.id);
-            if (result.state === 'completed') {
-                validateData(result.data, code);
-                status.textContent = '분석이 완료되었습니다. 자료 수집 시각을 확인하세요.';
-                await show(result.data); return;
-            }
-            if (result.state === 'failed') throw Error(result.message || '분석하지 못했습니다. 다시 시도하세요.');
-            if (!['queued', 'running'].includes(result.state)) throw Error('분석 상태를 확인할 수 없습니다.');
-            status.textContent = result.state === 'queued' ? '분석 대기 중입니다…' : 'DART 공시와 주가 자료를 수집·분석하고 있습니다…';
-            await new Promise(resolve => setTimeout(resolve, 2000));
-        }
-        throw Error('분석 대기 시간이 길어지고 있습니다. 잠시 후 다시 실행하면 진행 중인 요청에 연결됩니다.');
-    } catch (error) { status.textContent = error instanceof Error ? error.message : '분석하지 못했습니다.'; }
-    finally {
+        status.textContent = '저장된 분석 결과를 불러오는 중입니다…';
+        const {data, updateFailed} = await loadReitSnapshot(dataBase, code);
+        status.textContent = updateFailed
+            ? '최근 자동 갱신에 실패해 이전 분석 결과를 표시합니다. 자료 수집 시각을 확인하세요.'
+            : '저장된 분석 결과입니다. 자료 수집 시각을 확인하세요.';
+        await show(data);
+    } catch (error) {
+        status.textContent = error instanceof Error && error.name !== 'TimeoutError' && error.name !== 'TypeError'
+            ? error.message : '분석 자료를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.';
+    } finally {
         busy = false; controls.forEach(control => control.disabled = false);
         document.querySelector<HTMLInputElement>('#reit-upload')!.disabled = false;
         form.removeAttribute('aria-busy');
     }
-});
+}
+form.addEventListener('submit', event => { event.preventDefault(); void loadSnapshot(); });
 document.querySelector('#download-notebook')!.addEventListener('click',()=>{
     try {
         const {code,corp}=inputs();const notebook=JSON.parse(notebookSource);
@@ -119,11 +100,11 @@ document.querySelector('#download-python')!.addEventListener('click',()=>{
     catch(error){status.textContent=error instanceof Error?error.message:'코드를 만들지 못했습니다.';}
 });
 function preview(){
-    document.querySelector('#reit-input-preview')!.textContent=`STOCK_CODE = '${(document.querySelector('#stock-code') as HTMLInputElement).value}'\nCORP_CODE = '${(document.querySelector('#corp-code') as HTMLInputElement).value}'`;
+    document.querySelector('#reit-input-preview')!.textContent=`STOCK_CODE = '${inputs().code}'`;
 }
-document.querySelector('#stock-code')!.addEventListener('input',()=>{(document.querySelector('#corp-code') as HTMLInputElement).value='';preview();});
-document.querySelector('#corp-code')!.addEventListener('input',preview);
+document.querySelector('#stock-code')!.addEventListener('change',()=>{preview(); void loadSnapshot();});
 preview();
+void loadSnapshot();
 document.querySelector<HTMLInputElement>('#reit-upload')!.addEventListener('change',async event=>{
     const file=(event.currentTarget as HTMLInputElement).files?.[0];if(!file)return;
     results.hidden=true;current=null;

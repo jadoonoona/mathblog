@@ -6,6 +6,8 @@ on:
     branches: [ main ]
   # Allows you to run this workflow manually from the Actions tab on GitHub.
   workflow_dispatch:
+  schedule:
+    - cron: '0 21 * * *' # Daily, 06:00 KST
 
 # Allow this job to clone the repo and create a page deployment
 permissions:
@@ -13,12 +15,40 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout your repository using git
         uses: actions/checkout@v5
+      - name: Set up Python for REIT collection
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Restore previous REIT snapshots
+        uses: actions/cache/restore@v4
+        with:
+          path: public/data/reits
+          key: reit-snapshots-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: reit-snapshots-v1-
+      - name: Install collection dependencies
+        run: python -m pip install -r scripts/requirements-reits.txt
+      - name: Test REIT calculations and snapshot updates
+        run: python -m unittest discover -s scripts -p 'test_*reit*.py'
+      - name: Update REIT snapshots
+        timeout-minutes: 20
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: python scripts/update_reits.py
+      - name: Save REIT snapshots for the next deployment
+        uses: actions/cache/save@v4
+        with:
+          path: public/data/reits
+          key: reit-snapshots-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Install, build, and upload your site
         uses: withastro/action@v5
         with:
@@ -26,9 +56,6 @@ jobs:
           node-version: 24 # The specific version of Node that should be used to build your site. Defaults to 22. (optional)
           # package-manager: pnpm@latest # The Node package manager that should be used to install dependencies and build ur site. Automatically detected based on your lockfile. (optional)
           # build-cmd: pnpm run build # The command to run to build your site. Runs the package build script/task by default. (optional)
-        env:
-          PUBLIC_REIT_API_URL: ${{ vars.PUBLIC_REIT_API_URL }}
-          # PUBLIC_POKEAPI: 'https://pokeapi.co/api/v2' # Use single quotation marks for the variable value. (optional)
 
   deploy:
     needs: build

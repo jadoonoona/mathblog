@@ -1,0 +1,104 @@
+---
+import FinancePost from '../../layouts/FinancePost.astro';
+import data from '../../../public/data/dart-financials.json';
+
+type RecordRow = { corpCode: string; company: string; year: number; revenue: number | null; operatingProfit: number | null; receiptNo: string | null; currency: string; basis: string };
+const records = data.records as RecordRow[];
+const companies = [...new Set(records.map(row => row.company))];
+const format = (value: number | null) => value === null ? '자료 없음' : (value / 100_000_000).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
+const margin = (row: RecordRow) => row.revenue && row.operatingProfit !== null ? `${(row.operatingProfit / row.revenue * 100).toFixed(2)}%` : '계산 불가';
+const frontmatter = {
+    title: 'DART 기업 재무 비교', lang: 'ko', date: '2026-12-03',
+    description: '삼성전자와 현대자동차의 연간 연결 매출·영업이익을 공시 원문과 함께 비교합니다.',
+    tags: ['DART', '기업 재무', '데이터 분석'],
+};
+---
+
+<FinancePost frontmatter={frontmatter}>
+    <p>삼성전자와 현대자동차의 <strong>2023~2025년 사업보고서 연결재무제표</strong>를 비교합니다. 금액은 억 원, 영업이익률은 영업이익 ÷ 매출액 × 100입니다. 업종이 다른 두 회사의 이익률 차이를 기업의 우열로 해석하기보다는, 각 회사의 연도별 변화를 살펴보세요.</p>
+    <p class="data-note">자료: 금융감독원 OpenDART · 사업보고서(11011) · 연결(CFS) · 원화(KRW)<br />
+        마지막 수집: {data.fetchedAt ? new Date(data.fetchedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false }) + ' (한국시간)' : '아직 수집하지 않았습니다.'}
+    </p>
+
+    {!records.length ? (
+        <p class="empty-state">아직 수집된 재무자료가 없습니다. 자료 수집과 배포가 완료되면 이곳에 표와 그래프가 표시됩니다.</p>
+    ) : (
+        <>
+            <label class="company-filter">기업 선택
+                <select id="dart-company">
+                    <option value="all">전체 비교</option>
+                    {companies.map(company => <option value={company}>{company}</option>)}
+                </select>
+            </label>
+            {companies.map(company => {
+                const rows = records.filter(row => row.company === company).sort((a, b) => a.year - b.year);
+                return <section class="company-panel" data-company={company} aria-label={`${company} 연간 재무자료`}>
+                    <h2>{company}</h2>
+                    <div class="charts">
+                        {(['revenue', 'operatingProfit'] as const).map(metric => {
+                            const values = rows.map(row => row[metric]).filter((v): v is number => v !== null);
+                            const low = Math.min(0, ...values);
+                            const high = Math.max(1, ...values);
+                            const x = (value: number) => 80 + (value - low) / (high - low) * 360;
+                            const title = metric === 'revenue' ? '매출액' : '영업이익';
+                            return <figure>
+                                <figcaption>{title} <span>억 원 · 각 그래프의 축 범위가 다릅니다</span></figcaption>
+                                <svg viewBox="0 0 640 200" role="img" aria-label={`${company} ${title}. 정확한 금액은 아래 표에서 확인할 수 있습니다.`}>
+                                    <line x1={x(0)} x2={x(0)} y1="12" y2="164" stroke="currentColor" />
+                                    {rows.map((row, index) => {
+                                        const value = row[metric];
+                                        return <g>
+                                            <text x="8" y={43 + index * 52}>{row.year}</text>
+                                            {value !== null && <rect x={Math.min(x(0), x(value))} y={24 + index * 52} width={Math.abs(x(value) - x(0))} height="26" fill={value < 0 ? '#b44848' : metric === 'revenue' ? '#257b9a' : '#408565'} />}
+                                            <text x="452" y={43 + index * 52}>{format(value)}</text>
+                                        </g>;
+                                    })}
+                                    <text x={x(0)} y="190" text-anchor="middle">0</text>
+                                </svg>
+                            </figure>;
+                        })}
+                    </div>
+                    <div class="note-table-scroll" tabindex="0" role="region" aria-label={`${company} 재무 비교 표`}>
+                        <table>
+                            <thead><tr><th scope="col">사업연도</th><th scope="col">매출액 (억 원)</th><th scope="col">영업이익 (억 원)</th><th scope="col">영업이익률</th><th scope="col">공시 원문</th></tr></thead>
+                            <tbody>{rows.map(row => <tr><th scope="row">{row.year}</th><td>{format(row.revenue)}</td><td>{format(row.operatingProfit)}</td><td>{margin(row)}</td><td><a href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${row.receiptNo}`} target="_blank" rel="noopener noreferrer">사업보고서</a></td></tr>)}</tbody>
+                        </table>
+                    </div>
+                </section>;
+            })}
+        </>
+    )}
+
+    <h2>자료를 읽는 방법</h2>
+    <ul>
+        <li>분기 실적이나 별도재무제표와 섞지 않고 연간 연결 실적을 사용합니다.</li>
+        <li>금액이 없으면 0으로 바꾸지 않고 ‘자료 없음’으로 표시합니다. 표시는 억 원 단위로 반올림하며 비율은 원 단위 자료에서 계산합니다.</li>
+        <li>각 사업연도의 당기금액을 수집합니다. 이후 공시의 전기 비교 수치와 재작성 여부가 다를 수 있으므로 공시 원문과 마지막 수집 시점을 함께 확인하세요.</li>
+        <li>방문자의 조회는 저장된 자료를 필터링합니다. DART에 실시간 요청하지 않으며, 사이트를 배포할 때 자료가 다시 수집됩니다.</li>
+    </ul>
+    <p><a href={`${import.meta.env.BASE_URL}data/dart-financials.json`} download>수집 자료 다운로드 JSON</a> · <a href="https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS003&apiId=2019016" target="_blank" rel="noopener noreferrer">DART 자료 정의</a></p>
+</FinancePost>
+
+<script>
+    document.querySelector<HTMLSelectElement>('#dart-company')?.addEventListener('change', (event) => {
+        const selected = (event.currentTarget as HTMLSelectElement).value;
+        document.querySelectorAll<HTMLElement>('[data-company]').forEach(panel => {
+            panel.hidden = selected !== 'all' && panel.dataset.company !== selected;
+        });
+    });
+</script>
+
+<style>
+    .data-note, .empty-state { padding: 1.2rem; background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 0.5rem; }
+    .company-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; margin: 2rem 0; font-weight: 600; }
+    select { font: inherit; padding: 0.65rem 1rem; border-radius: 0.4rem; border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); }
+    .company-panel { margin: 2.5rem 0; }
+    .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+    figure { min-width: 0; padding: 1rem; border: 1px solid var(--color-border); border-radius: 0.5rem; }
+    figcaption { font-weight: 600; }
+    figcaption span { display: block; font-size: 0.875rem; font-weight: normal; color: var(--color-text-muted); }
+    svg { width: 100%; height: auto; margin-top: 1rem; overflow: visible; }
+    svg text { font-size: 16px; fill: var(--color-text); }
+    table { min-width: 48rem; }
+    @media (max-width: 900px) { .charts { grid-template-columns: 1fr; } }
+</style>

@@ -19,6 +19,20 @@ jobs:
     steps:
       - name: Checkout your repository using git
         uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Collect DART financial statements
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: python scripts/fetch_dart.py
+      - name: Retain public DART data for verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: dart-public-data
+          path: public/data/dart-financials.json
+          retention-days: 7
       - name: Install, build, and upload your site
         uses: withastro/action@v5
         with:

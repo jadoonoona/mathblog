@@ -25,7 +25,6 @@ async function show(data: ReitData) {
     current=data;
     document.querySelector('#reit-result-title')!.textContent=`${data.company} (${data.stockCode}) 위험·수익`;
     document.querySelector('#reit-meta')!.textContent=`고유번호 ${data.corpCode} · ${data.since} 이후 · 수집 ${new Date(data.fetchedAt).toLocaleString('ko-KR')} · 금액 억 원`;
-    (document.querySelector('#corp-code') as HTMLInputElement).value=data.corpCode;
     const last=data.records.at(-1)!;
     const summary: [string,unknown][]=[['최근 결산기',last.기간],['ROE (연환산 %)',last['ROE(연환산,%)']],['부채비율 (%)',last['부채비율(%)']],['차입금/총자산 (%)',last['차입금/총자산(%)']],['이자보상 (배)',last['이자보상배율(배)']]];
     if(data.market) summary.push(...Object.entries(data.market.kpi).map(([k,v])=>[k+' (%)',v] as [string,unknown]));
@@ -59,8 +58,55 @@ function save(content: string,name: string,mime: string) {
     const url=URL.createObjectURL(new Blob([content],{type:mime})),a=document.createElement('a');
     a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-document.querySelector('#reit-form')!.addEventListener('submit',event=>{
+const apiUrl = document.querySelector<HTMLElement>('#reit-app')!.dataset.apiUrl?.replace(/\/$/, '') || '';
+const form = document.querySelector<HTMLFormElement>('#reit-form')!;
+let busy = false;
+if (!apiUrl) status.textContent = '온라인 분석 서버가 아직 연결되지 않았습니다. 연결 후 이 페이지에서 실행할 수 있습니다.';
+async function api(path: string, init?: RequestInit) {
+    let response: Response;
+    try { response = await fetch(apiUrl + path, {...init, signal: AbortSignal.timeout(15000)}); }
+    catch { throw Error('분석 서버에 연결하지 못했습니다. 잠시 후 다시 실행하세요.'); }
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw Error(typeof body?.detail === 'string' ? body.detail : '분석 요청에 실패했습니다. 잠시 후 다시 시도하세요.');
+    return body;
+}
+form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (busy) return;
+    if (!apiUrl) { status.textContent = '온라인 분석 서버가 아직 연결되지 않았습니다.'; return; }
+    busy = true;
+    const controls = [...form.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')];
+    try {
+        const {code, corp} = inputs();
+        controls.forEach(control => control.disabled = true);
+        document.querySelector<HTMLInputElement>('#reit-upload')!.disabled = true;
+        form.setAttribute('aria-busy', 'true');
+        results.hidden = true; current = null;
+        status.textContent = '분석을 요청하고 있습니다…';
+        const job = await api('/analysis', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({stockCode: code, corpCode: corp})});
+        if (!/^[a-f0-9]{32}$/.test(job?.id)) throw Error('분석 서버 응답을 확인할 수 없습니다.');
+        const deadline = Date.now() + 20 * 60 * 1000;
+        while (Date.now() < deadline) {
+            const result = await api('/analysis/' + job.id);
+            if (result.state === 'completed') {
+                validateData(result.data, code);
+                status.textContent = '분석이 완료되었습니다. 자료 수집 시각을 확인하세요.';
+                await show(result.data); return;
+            }
+            if (result.state === 'failed') throw Error(result.message || '분석하지 못했습니다. 다시 시도하세요.');
+            if (!['queued', 'running'].includes(result.state)) throw Error('분석 상태를 확인할 수 없습니다.');
+            status.textContent = result.state === 'queued' ? '분석 대기 중입니다…' : 'DART 공시와 주가 자료를 수집·분석하고 있습니다…';
+            await new Promise(resolve => setTimeout(resolve, 2000));
+        }
+        throw Error('분석 대기 시간이 길어지고 있습니다. 잠시 후 다시 실행하면 진행 중인 요청에 연결됩니다.');
+    } catch (error) { status.textContent = error instanceof Error ? error.message : '분석하지 못했습니다.'; }
+    finally {
+        busy = false; controls.forEach(control => control.disabled = false);
+        document.querySelector<HTMLInputElement>('#reit-upload')!.disabled = false;
+        form.removeAttribute('aria-busy');
+    }
+});
+document.querySelector('#download-notebook')!.addEventListener('click',()=>{
     try {
         const {code,corp}=inputs();const notebook=JSON.parse(notebookSource);
         notebook.cells=notebook.cells.map((cell: {cell_type:string;source:string[]})=>cell.cell_type==='code'?{...cell,source:customizeColab(cell.source.join(''),code,corp).split(/(?<=\n)/)}:cell);

@@ -195,3 +195,10 @@ tests/                   # TypeScript 테스트
 ## 라이선스
 
 MIT — [LICENSE](LICENSE) 참고. 원본 템플릿 제작: [whydevils](https://github.com/whydevils). 연구에 사용한 외부 데이터의 출처와 이용 조건은 각 연구 문서를 확인하세요.
+
+### In-page REIT analysis
+
+The REIT dashboard now calls a separate Python API and shows analysis results directly
+in the post. See [API setup and deployment](server/reit_api/README.md). Configure the
+server's `DART_API_KEY` and the site's `PUBLIC_REIT_API_URL` before enabling live use.
+Colab downloads and JSON import remain available as optional tools.

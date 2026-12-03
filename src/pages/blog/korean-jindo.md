@@ -24,7 +24,7 @@ Above all, I hope this post helps rescued Jindos and Jindo mixes from Korea find
 
 ## Personality and everyday life
 
-*A space for observations about personality, habits and the little details of daily life.*
+*Every Jindon's personality is different.But one thing that's common across different Jindons is their loyalty to their owners.Also, they have extremely good memory. They will remember you forever once you leave any sorts of impression on them.*
 
 ## Life together
 

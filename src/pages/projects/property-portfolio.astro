@@ -1,0 +1,76 @@
+---
+import FinancePost from '../../layouts/FinancePost.astro';
+import PropertyPortfolioLab from '../../components/PropertyPortfolioLab.astro';
+import { defaults, portfolio, optimize, scenarios } from '../../lib/property-portfolio';
+const frontmatter = {
+    title: '두 개의 리츠, 하나의 최적 비중: 부동산 포트폴리오 실험실',
+    description: '오피스와 물류 리츠의 비중을 움직이며 최대 샤프·최소 위험 배분을 찾고, 금리와 상관관계가 바뀔 때 최적점이 얼마나 달라지는지 실험합니다.',
+    date: '2026-12-03', lang: 'ko', interactive: true,
+    tags: ['부동산 금융 모델링', '포트폴리오', '리츠', '위험·수익'],
+};
+const current=portfolio(defaults,0.5), best=optimize(defaults,'sharpe').point!, minimum=optimize(defaults,'variance').point!;
+---
+<FinancePost frontmatter={frontmatter}>
+    <p class="portfolio-lead">오피스 리츠와 물류 리츠에 절반씩 투자하면 적당히 분산된 걸까? 오피스의 임대 수요가 견조해도 차환 금리가 오르면 주가는 흔들릴 수 있다. 물류의 성장 기대가 높아도, 두 자산이 함께 움직이면 기대했던 분산 효과는 작아진다. 이 글은 <strong>무엇을 사느냐 다음에 오는 질문, ‘각각 얼마나 담을 것인가’</strong>를 다룬다.</p>
+    <p>아래 실험실에서는 두 가상 리츠 바스켓의 비중과 가정을 직접 바꿀 수 있다. 50:50에서 출발해 최대 샤프와 최소 위험 비중을 비교하고, 같은 배분이 다른 시장 환경에서도 버티는지 살펴보자. 모든 계산은 브라우저 안에서 실행된다.</p>
+
+    <PropertyPortfolioLab />
+
+    <h2>임대 수요와 금융 여건은 다른 방향으로 움직일 수 있다</h2>
+    <p>2026년 12월 3일에 확인한 최근 자료에는 두 가지 흐름이 겹쳐 있다. 한국은행은 11월 26일 기준금리를 3.00%에서 3.25%로 올렸다. 한편 CBRE의 2026년 3분기 보고서는 서울 3대 업무권역 A급 오피스 공실률을 3.1%로 제시했다. 전 분기보다 1.1%포인트 낮아진 수치다. 공실률은 해당 보고서의 조사 범위 기준이며, 서울 전체 오피스나 모든 리츠의 임대 현황으로 일반화할 수는 없다. <a href="https://www.bok.or.kr/portal/bbs/P0000559/view.do?menuNo=200690&nttId=11067084&programType=newsData">한국은행 통화정책방향, 2026.11.26</a> · <a href="https://www.cbrekorea.com/press-releases/seoul-figures-q3-2026">CBRE 서울 상업용 부동산 시장 발표, 2026.10.21</a></p>
+    <p>여기서 얻는 모델링 관점은 ‘임대가 잘되니 리츠 수익률도 높을 것’이라는 한 줄의 전망으로는 부족하다는 것이다. 임대 현금흐름에 대한 기대와 차입·할인율 부담은 서로 다른 경로로 가치에 영향을 준다. 이를 실험하기 위해 임대 수요 견조, 금리·차환 충격, 조달 여건 회복의 세 가지 가정을 만들었다. <strong>이 구분과 숫자는 글쓴이의 교육용 시나리오이며, 위 보고서가 제시한 수익률 전망이나 통계 추정치가 아니다.</strong></p>
+
+    <h2>실험의 재료: 같은 기준으로 비교하는 두 바스켓</h2>
+    <p>A는 오피스 중심, B는 물류 중심의 가상 상장 리츠 바스켓이다. 두 자산 모두 원화 기준의 1년 보유 총수익률을 사용한다고 가정한다. 총수익에는 가격 변화와 분배금이 포함된다. 표의 기대수익률은 연간 산술 기대수익률이며, 배당수익률이나 장기 복리수익률(CAGR)이 아니다.</p>
+    <div class="note-table-scroll" tabindex="0" role="region" aria-label="실험용 시나리오 가정">
+        <table class="portfolio-assumptions"><caption>모든 숫자는 실험용 가정 · 수익률·변동성은 연간 %</caption><thead><tr><th>시나리오</th><th>A 수익률</th><th>A 변동성</th><th>B 수익률</th><th>B 변동성</th><th>상관계수</th><th>무위험수익률</th></tr></thead><tbody>
+            {scenarios.map(s=><tr><th scope="row">{s.name}</th><td>{s.inputs.returnA}</td><td>{s.inputs.volatilityA}</td><td>{s.inputs.returnB}</td><td>{s.inputs.volatilityB}</td><td>{s.inputs.correlation}</td><td>{s.inputs.riskFree}</td></tr>)}
+        </tbody></table>
+    </div>
+    <p>기본 무위험수익률 3.25%는 확인 시점의 정책금리를 참고한 대용치다. 실제 분석에서는 투자 기간과 통화에 맞는 국채·단기금융상품 등의 수익률로 교체해야 한다. 여기서 무위험수익률은 샤프 비율의 비교 기준일 뿐, 현금을 세 번째 자산으로 편입하는 것은 아니다. 자본은 A와 B에 전액 배분하며 공매도와 추가 차입은 허용하지 않는다.</p>
+    <p>실제 자료로 확장하려면 두 바스켓의 <strong>같은 날짜에 관측한 총수익률</strong>을 짝지어 기대수익·변동성·상관계수를 추정해야 한다. 누락값을 각 열에서 따로 지우면 서로 다른 날짜를 같은 관측치처럼 계산할 수 있다. 월별 자료라면 산술 평균은 12배, 변동성은 √12배로 연율화하는 관행을 사용할 수 있지만, 자기상관이 강하면 이 근사는 재검토해야 한다.</p>
+
+    <h2>수익률은 직선인데, 위험은 왜 휘어질까?</h2>
+    <p>A의 비중을 w, B의 비중을 1−w라고 하면 기대수익률은 두 수익률의 가중평균이다. 변동성에는 각 자산의 위험뿐 아니라 두 자산이 얼마나 함께 움직이는지를 나타내는 상관계수 ρ가 들어간다. 이 공분산 항 때문에 위험·수익 평면의 경로가 일반적으로 곡선이 된다. <a href="https://www.cfainstitute.org/insights/professional-learning/refresher-readings/2026/portfolio-risk-return-part-1">CFA Institute, Portfolio Risk and Return: Part I</a></p>
+    <div class="portfolio-formulas" aria-label="두 자산 포트폴리오 계산식">
+        <p><strong>기대수익률</strong><br /><code>μp = w × μA + (1 − w) × μB</code></p>
+        <p><strong>분산과 변동성</strong><br /><code>σp² = w²σA² + (1 − w)²σB² + 2w(1 − w)ρσAσB</code><br /><code>σp = √σp²</code></p>
+        <p><strong>샤프 비율</strong><br /><code>S = (μp − rf) / σp</code></p>
+    </div>
+    <p>샤프 비율의 분자는 총수익률 자체가 아니라 무위험수익률을 초과하는 부분이다. 따라서 금리 환경이 바뀌면, 두 자산의 기대수익률이 그대로여도 위험을 감수한 대가의 평가가 달라진다. 수익률과 변동성의 단위를 모두 %로 통일하면 비율 계산에서 단위가 상쇄된다. 변동성이 0인 조합에서는 샤프를 정의하지 않는다. <a href="https://rpc.cfainstitute.org/sites/default/files/-/media/documents/book/rf-publication/2009/rfv2009n3.pdf#page=88">CFA Institute Research Foundation, Portfolio Risk and Return, Appendix A</a></p>
+    <p>슬라이더로 비중만 바꾸면 현재 지점이 기존 곡선을 따라 이동한다. 기대수익률·변동성·상관을 바꿔야 곡선 자체가 달라진다. 표시된 실선은 <strong>가능한 모든 비중의 기회집합</strong>이다. 그 전체가 효율적인 투자선은 아니다. 같은 위험에서 더 낮은 수익을 주는 조합은 다른 조합에 의해 지배될 수 있다.</p>
+
+    <h2>최적이라는 말 앞에는 목적과 제약이 필요하다</h2>
+    <p>이 실험실은 ‘연간 변동성이 설정한 한도를 넘지 않는다’는 제약 아래 두 가지 목적을 제공한다. 최대 샤프는 초과수익을 변동성으로 나눈 값을 가장 크게 만드는 조합이고, 최소 변동성은 기대수익률의 높고 낮음보다 위험을 가장 작게 만드는 조합이다.</p>
+    <p>기본 가정에서 50:50 배분의 기대수익률은 {current.expectedReturn.toFixed(2)}%, 변동성은 {current.volatility.toFixed(2)}%다. 최대 샤프는 A {(best.weightA*100).toFixed(1)}%·B {((1-best.weightA)*100).toFixed(1)}%에서 나타나고, 최소 위험은 A {(minimum.weightA*100).toFixed(1)}%·B {((1-minimum.weightA)*100).toFixed(1)}%에서 나타난다. B의 기대수익률이 더 높아도 A를 많이 담는 이유는 두 자산의 위험 크기와 공분산 때문이다. 이 수치들은 위의 실험용 입력에서 계산한 결과다.</p>
+    <p>위험 한도를 15%에서 12%로 내려 보자. 기본 가정의 최소 변동성은 {minimum.volatility.toFixed(2)}%이므로 조건을 충족하는 비중이 없다. 모델은 ‘해 없음’을 표시한다. 한도를 맞추려면 가정을 바꾸거나 투자 대상에 저위험 자산을 추가해야 한다. 제약을 지키지 못하는 비중을 최적이라고 부르지는 않는다.</p>
+    <p>여기서 15%라는 한도는 <strong>연간 표준편차의 한도</strong>다. 최대 손실 15%, 원금 보장, 또는 손실 확률의 상한을 의미하지 않는다. 두 자산 모두 기대수익이 무위험수익률 아래라면 최대 샤프를 구할 수 있어도 그 값은 음수일 수 있다.</p>
+
+    <h2>세 번의 실험으로 배분의 약점을 찾아보기</h2>
+    <ol>
+        <li><strong>현재 비중을 고정하고 상관만 올린다.</strong> 50:50에서 상관계수를 0.35에서 0.85로 바꾸면 기대수익률은 그대로지만 변동성은 커진다. 점선 곡선은 다른 가정을 고정한 채 상관만 최소 0.85로 높인 비교다. 상관이 이미 그 이상이면 같은 값을 사용한다.</li>
+        <li><strong>금리·차환 충격으로 전환한다.</strong> 두 자산의 기대수익을 낮추고 변동성과 상관을 함께 높였다. 이 시나리오는 미래 경로의 예측이 아니라 동시 충격에 대한 민감도 점검이다. 위험 한도 15%를 유지하면 가능한 조합이 사라질 수 있다.</li>
+        <li><strong>회복 가정에서 비중을 다시 찾는다.</strong> B의 기대수익이 개선되었을 때 최적점이 얼마나 이동하는지 확인한다. ‘같은 비중을 다른 시장 가정에 대입하면?’ 표에서는 입력창을 바꾸지 않고도 현재 비중을 세 고정 시나리오에 적용한 결과를 비교할 수 있다.</li>
+    </ol>
+    <p>이 비교에서 찾으려는 것은 소수점 아래까지 정확한 미래의 정답이 아니다. <strong>입력 가정이 조금 달라졌을 때 배분 판단이 얼마나 쉽게 뒤집히는가</strong>다. 기대수익을 0.5%포인트만 바꿔도 비중이 크게 움직인다면, 그 해는 추정오차에 민감하다는 뜻이다. 숫자를 더 정밀하게 표시하는 것만으로 이 불확실성이 줄어들지는 않는다.</p>
+
+    <h2>실제 부동산 포트폴리오로 가져가기 전에</h2>
+    <p>여기서는 상장 리츠 바스켓의 시장가격 위험을 상정했다. 감정평가 기반 직접 부동산 수익률은 평가 시차와 평활화 때문에 관측 변동성이 낮게 보일 수 있으므로, 같은 표에 넣어 곧바로 더 안전하다고 해석하지 않아야 한다. 자산의 유동성, 차입 구조, 만기 집중, 임차인, 섹터·지역 중복도 별도로 확인해야 한다.</p>
+    <p>모델에는 거래비용·세금·리밸런싱 비용, 배당의 재투자 시점, 꼬리위험과 상관관계의 시간 변화가 들어 있지 않다. 기대수익·공분산도 알려진 상수가 아니라 추정 대상이다. 실제 운용에서는 날짜를 맞춘 자료로 추정하고, 과거 일부 구간에서 구한 비중을 이후 구간에 적용하는 방식으로 검증하며, 비용을 차감한 결과까지 비교하는 작업이 필요하다.</p>
+    <p>가정과 곡선은 CSV로 내려받을 수 있다. 파일에는 반올림 전 계산값과 위험 한도 충족 여부를 함께 넣었다. 최대 샤프는 가능한 구간의 양 끝과 미분값이 0이 되는 후보를 비교하고, 최소 변동성은 분산 이차식의 꼭짓점을 사용한다. 화면의 ‘이 비중 적용’은 슬라이더 단위인 0.1%로 반올림한다. CSV의 연속 최적해와는 소폭 차이가 날 수 있다.</p>
+
+    <details class="portfolio-method"><summary>제공 자료에서 확장한 부분</summary>
+        <p>출발점은 사용자가 제공한 Google Apps Script 기반 ‘두 종목의 비중에 따른 위험·수익 곡선’ 자료다. 슬라이더와 움직이는 지점이라는 아이디어를 바탕으로, 무위험수익률을 차감한 샤프 비율, 연속 최적화, 위험 한도, 최소 위험 비교, 시장 시나리오와 가정·결과 CSV를 새로 구현했다. Apps Script나 외부 분석 서버에 연결할 필요는 없다.</p>
+    </details>
+</FinancePost>
+<style>
+    :global(main.article-main.finance-interactive-main) { max-width:1160px; }
+    .portfolio-lead { font-size:1.15rem; line-height:1.95; }
+    .portfolio-formulas { padding:1rem 1.5rem; border-left:3px solid var(--color-accent); background:var(--color-bg-alt); margin:1.5rem 0; overflow-x:auto; }
+    .portfolio-formulas code { white-space:nowrap; }
+    .portfolio-assumptions { font-size:0.9rem; }
+    .portfolio-assumptions th,.portfolio-assumptions td { white-space:nowrap; }
+    .portfolio-assumptions caption { text-align:left; margin-bottom:0.75rem; }
+    .portfolio-method { margin:2rem 0; padding:1.25rem; border:1px solid var(--color-border); border-radius:0.5rem; }
+    .portfolio-method summary { font-weight:600; cursor:pointer; }
+</style>

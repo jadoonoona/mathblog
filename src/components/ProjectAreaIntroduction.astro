@@ -1,0 +1,5 @@
+---
+const { text } = Astro.props as { text: string };
+const parts = text.split('Our Trip Plan');
+---
+{text && <p>{parts.map((part, index) => <>{index > 0 && <strong>Our Trip Plan</strong>}{part}</>)}</p>}

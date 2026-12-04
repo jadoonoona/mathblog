@@ -1,0 +1,145 @@
+---
+import {defaults,portfolio,optimize,chartGeometry,scenarios,inputLimits} from '../lib/property-portfolio';
+const input=defaults, selected=portfolio(input,0.5), best=optimize(input,'sharpe').point!, minimum=optimize(input,'variance').point!;
+const g=chartGeometry(input);
+const fields = [
+    {key:'returnA',label:'기대 총수익률',unit:'%',step:0.1}, {key:'volatilityA',label:'연간 변동성',unit:'%',step:0.1},
+    {key:'returnB',label:'기대 총수익률',unit:'%',step:0.1}, {key:'volatilityB',label:'연간 변동성',unit:'%',step:0.1},
+] as const;
+---
+<section class="pp-lab" data-property-portfolio aria-labelledby="pp-lab-title">
+    <header class="pp-header"><div><p class="pp-kicker">ALLOCATION LAB / 01</p><h2 id="pp-lab-title">내가 정하는 최적 비중</h2></div><span class="pp-badge">실험용 가정 · 연간 · 원화</span></header>
+    <p class="pp-intro">A는 오피스 중심, B는 물류 중심의 <strong>가상 상장 리츠 바스켓</strong>입니다. 실제 종목이나 과거 실적을 나타내지 않습니다. 비중을 움직이고, 위험 한도 안에서 어떤 조합이 선택되는지 확인하세요.</p>
+    <div class="pp-presets" role="group" aria-label="실험 가정 선택">
+        {scenarios.map((scenario,i)=><button type="button" data-preset={scenario.id} aria-pressed={i===0?'true':'false'}>{scenario.name}</button>)}
+    </div>
+    <p class="pp-note" data-scenario-description>{scenarios[0].description}</p>
+    <div class="pp-assets">
+        {['A','B'].map((asset,i)=><fieldset class="pp-asset"><legend><span class:list={['pp-asset-letter',i===0?'pp-a':'pp-b']}>{asset}</span> {i===0?'오피스 리츠 바스켓':'물류 리츠 바스켓'}</legend>
+            {fields.slice(i*2,i*2+2).map(field=><label>{field.label}<span class="pp-input-unit"><input type="number" data-input={field.key} aria-label={`${asset} ${field.label} (${field.unit})`} min={inputLimits[field.key][0]} max={inputLimits[field.key][1]} step={field.step} value={input[field.key]} required /><span>{field.unit}</span></span></label>)}
+        </fieldset>)}
+    </div>
+    <div class="pp-assumptions">
+        <label>무위험수익률 (%)<input type="number" data-input="riskFree" min="-5" max="20" step="0.05" value={input.riskFree} required /></label>
+        <label>허용 연간 변동성 (%)<input type="number" data-input="riskBudget" min="0" max="60" step="0.1" value={input.riskBudget} required /></label>
+        <label>최적화 기준<select data-objective><option value="sharpe">위험 한도 내 최대 샤프</option><option value="variance">위험 한도 내 최소 변동성</option></select></label>
+    </div>
+    <p class="pp-note">기본 무위험수익률 3.25%는 한국은행 정책금리를 참고한 교육용 대용치입니다. 실제로 투자할 수 있는 무위험 상품의 수익률과는 다릅니다.</p>
+    <div class="pp-sliders">
+        <label for="pp-correlation"><span>A–B 상관계수</span><output data-correlation-output for="pp-correlation">0.35</output></label>
+        <input id="pp-correlation" type="range" data-input="correlation" min="-1" max="1" step="0.01" value={input.correlation} />
+        <div class="pp-range-labels"><span>−1 · 반대로 움직임</span><span>+1 · 함께 움직임</span></div>
+        <label for="pp-weight"><span>A / B 투자 비중</span><output data-weight-output for="pp-weight">50.0% / 50.0%</output></label>
+        <input id="pp-weight" type="range" data-weight min="0" max="100" step="0.1" value="50" />
+        <div class="pp-range-labels"><span>B 100%</span><span>A 100%</span></div>
+    </div>
+    <p class="pp-message" data-status role="status" aria-live="polite">가정을 바꾸면 곡선과 최적 비중을 다시 계산합니다.</p>
+    <div class="pp-metrics" aria-label="현재 비중의 분석 결과">
+        <div><span>기대 총수익률</span><strong data-metric="return">{selected.expectedReturn.toFixed(2)}%</strong></div>
+        <div><span>연간 변동성</span><strong data-metric="risk">{selected.volatility.toFixed(2)}%</strong></div>
+        <div><span>샤프 비율</span><strong data-metric="sharpe">{selected.sharpe!.toFixed(3)}</strong></div>
+        <div><span>상관 상승 시 변동성</span><strong data-metric="stress">{portfolio({...input,correlation:0.85},0.5).volatility.toFixed(2)}%</strong></div>
+    </div>
+    <figure class="pp-figure">
+        <div class="pp-chart-scroll" tabindex="0" role="region" aria-label="위험·수익 차트. 작은 화면에서는 좌우로 스크롤하세요.">
+        <svg data-plot viewBox="0 0 760 405" role="img" aria-labelledby="pp-plot-title pp-plot-description">
+            <title id="pp-plot-title">두 리츠 바스켓의 위험·수익 기회집합</title>
+            <desc id="pp-plot-description">가로축은 연간 변동성, 세로축은 기대 총수익률입니다. 전체 비중 조합과 현재 비중, 최적 비중, 최소 위험 비중을 표시합니다. 정확한 수치는 아래 비교 표에서 확인하세요.</desc>
+            <g data-grid>
+                {Array.from({length:6},(_,i)=>{
+                    const xv=g.maxX*i/5, yv=g.minY+(g.maxY-g.minY)*i/5;
+                    return <g><line x1={g.x(xv)} x2={g.x(xv)} y1="48" y2="340"/><text x={g.x(xv)} y="365" text-anchor="middle">{xv.toFixed(1)}</text><line x1="76" x2="714" y1={g.y(yv)} y2={g.y(yv)}/><text x="64" y={g.y(yv)+5} text-anchor="end">{yv.toFixed(1)}</text></g>;
+                })}
+            </g>
+            <rect data-budget-band x={g.x(input.riskBudget)} y="48" width={714-g.x(input.riskBudget)} height="292" fill="#d96c4a" opacity="0.07" />
+            <line data-budget-line x1={g.x(input.riskBudget)} x2={g.x(input.riskBudget)} y1="48" y2="340" stroke="#bd573c" stroke-dasharray="3 5"/>
+            <text data-budget-label x={g.x(input.riskBudget)+6} y="35" fill="#a74a34">위험 한도</text>
+            <path data-stress-curve d={g.stressPath} fill="none" stroke="#98a5b0" stroke-width="2" stroke-dasharray="6 6"/>
+            <path data-curve d={g.path} fill="none" stroke="#174f5a" stroke-width="3"/>
+            <g data-endpoints><text x={g.x(input.volatilityA)+10} y={g.y(input.returnA)-10}>A</text><text x={g.x(input.volatilityB)+10} y={g.y(input.returnB)-10}>B</text></g>
+            <circle data-minimum cx={g.x(minimum.volatility)} cy={g.y(minimum.expectedReturn)} r="7" fill="white" stroke="#38865c" stroke-width="2.5"/>
+            <path data-optimum d="M0,-9 L8,0 L0,9 L-8,0 Z" transform={`translate(${g.x(best.volatility)},${g.y(best.expectedReturn)})`} fill="#c27b28" stroke="white" stroke-width="1.5"/>
+            <circle data-current cx={g.x(selected.volatility)} cy={g.y(selected.expectedReturn)} r="7" fill="#5977d0" stroke="white" stroke-width="2"/>
+            <text x="395" y="397" text-anchor="middle">위험 · 연간 변동성 (%)</text>
+            <text transform="translate(20,194) rotate(-90)" text-anchor="middle">기대 총수익률 (%)</text>
+        </svg>
+        </div>
+        <figcaption><span class="pp-key pp-key-current">● 현재 비중</span><span class="pp-key pp-key-best">◆ 선택 기준의 최적점</span><span class="pp-key pp-key-min">○ 최소 위험점</span><span>점선: 상관계수만 최소 0.85로 높인 비교 곡선</span></figcaption>
+    </figure>
+    <div class="pp-decision"><div><span data-optimum-label>위험 한도 내 최대 샤프</span><strong data-optimum-text>A {(best.weightA*100).toFixed(1)}% / B {((1-best.weightA)*100).toFixed(1)}%</strong><p data-optimum-detail>현재 가정과 제약 아래에서 계산한 비중입니다.</p></div><button type="button" data-apply>이 비중 적용</button></div>
+    <div class="pp-table-wrap"><table><caption>같은 가정에서 비교한 배분 결과</caption><thead><tr><th scope="col">배분</th><th scope="col">A 비중</th><th scope="col">기대수익률</th><th scope="col">변동성</th><th scope="col">샤프</th><th scope="col">위험 한도</th></tr></thead><tbody data-comparison>
+        {[['현재',selected],['최대 샤프',best],['최소 위험',minimum]].map(([name,p])=>{const row=p as typeof selected;return <tr><th scope="row">{name as string}</th><td>{(row.weightA*100).toFixed(1)}%</td><td>{row.expectedReturn.toFixed(2)}%</td><td>{row.volatility.toFixed(2)}%</td><td>{row.sharpe?.toFixed(3)??'정의 안 됨'}</td><td>{row.volatility<=input.riskBudget?'충족':'초과'}</td></tr>;})}
+    </tbody></table></div>
+    <details class="pp-scenarios"><summary>같은 비중을 다른 시장 가정에 대입하면?</summary>
+        <p class="pp-note">아래 세 행은 위의 사용자 입력과 별개인 고정 시나리오에 <strong>현재 A·B 비중</strong>을 대입합니다. 위험 한도만 위 설정을 공통으로 사용합니다. 시나리오에는 발생 확률을 부여하지 않았습니다.</p>
+        <div class="pp-table-wrap"><table><thead><tr><th scope="col">고정 시나리오</th><th scope="col">기대수익률</th><th scope="col">변동성</th><th scope="col">샤프</th><th scope="col">위험 한도</th></tr></thead><tbody data-scenario-table>
+            {scenarios.map(s=>{const p=portfolio(s.inputs,0.5);return <tr><th scope="row">{s.name}</th><td>{p.expectedReturn.toFixed(2)}%</td><td>{p.volatility.toFixed(2)}%</td><td>{p.sharpe?.toFixed(3)}</td><td>{p.volatility<=input.riskBudget?'충족':'초과'}</td></tr>;})}
+        </tbody></table></div>
+    </details>
+    <div class="pp-export"><button type="button" data-csv>현재 가정·곡선 CSV 다운로드</button><button type="button" data-reset>초기화</button></div>
+    <p class="pp-note">CSV는 현재 입력, 현재·최적 배분 및 A 비중 0~100%의 401개 지점을 저장합니다. 최적 비중은 수식의 후보점과 경계점을 비교해 계산하며, 슬라이더에 적용할 때는 0.1% 단위로 반올림합니다.</p>
+    <noscript><p>위에는 기본 가정의 결과가 표시됩니다. 슬라이더 조작과 다운로드에는 JavaScript가 필요합니다.</p></noscript>
+</section>
+<script>import '../scripts/property-portfolio';</script>
+<style>
+    .pp-lab { --pp-ink:#183b46; --pp-muted:#627580; --pp-line:#d5e0e4; background:#f5f8f9; color:var(--pp-ink); padding:clamp(1rem,3vw,2.25rem); border:1px solid var(--pp-line); border-radius:1rem; margin:2.5rem 0; }
+    .pp-header { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; }
+    .pp-lab .pp-kicker { font-size:0.85rem; font-weight:700; letter-spacing:0.12em; margin:0 0 0.5rem; color:#44747e; }
+    .pp-lab h2 { font-size:clamp(1.5rem,3vw,2rem); margin:0; color:var(--pp-ink); border:0; padding:0; }
+    .pp-badge { font-size:0.85rem; border:1px solid var(--pp-line); padding:0.4rem 0.7rem; border-radius:2rem; background:white; }
+    .pp-lab strong { color:var(--pp-ink); }
+    .pp-lab .pp-intro { margin:1.25rem 0; }
+    .pp-presets,.pp-export { display:flex; flex-wrap:wrap; gap:0.5rem; }
+    .pp-lab button,.pp-lab input,.pp-lab select { font:inherit; }
+    .pp-lab button { padding:0.7rem 1rem; border:1px solid #b9cbd0; color:var(--pp-ink); border-radius:0.5rem; cursor:pointer; background:white; }
+    .pp-lab button:hover { border-color:var(--pp-ink); }
+    .pp-lab button[aria-pressed="true"] { background:var(--pp-ink); color:white; border-color:var(--pp-ink); }
+    .pp-lab button:disabled { opacity:0.5; cursor:default; }
+    .pp-lab :is(button,input,select,summary):focus-visible { outline:3px solid #5977d0; outline-offset:3px; }
+    .pp-assets { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1.5rem 0; }
+    .pp-asset { border:1px solid var(--pp-line); border-radius:0.65rem; padding:1rem; background:white; min-width:0; }
+    .pp-asset legend { font-weight:700; padding:0 0.4rem; }
+    .pp-asset-letter { display:inline-grid; place-items:center; width:1.8rem; height:1.8rem; border-radius:50%; color:white; }
+    .pp-a { background:#174f5a; } .pp-b { background:#a76535; }
+    .pp-asset label { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin:0.75rem 0; }
+    .pp-input-unit { display:flex; align-items:center; gap:0.5rem; }
+    .pp-lab input[type="number"],.pp-lab select { min-width:0; padding:0.6rem; border:1px solid #b9cbd0; border-radius:0.35rem; background:white; color:var(--pp-ink); }
+    .pp-asset input { width:6.25rem; }
+    .pp-assumptions { display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:1rem; }
+    .pp-assumptions label { display:grid; gap:0.5rem; font-size:0.9rem; }
+    .pp-assumptions input,.pp-assumptions select { width:100%; box-sizing:border-box; }
+    .pp-lab .pp-note { font-size:0.9rem; line-height:1.7; color:var(--pp-muted); margin:0.8rem 0 1.25rem; }
+    .pp-sliders { padding:1.25rem; background:white; border:1px solid var(--pp-line); border-radius:0.65rem; margin:1.5rem 0; }
+    .pp-sliders label { display:flex; justify-content:space-between; gap:1rem; font-weight:600; }
+    .pp-sliders input { width:100%; accent-color:#174f5a; cursor:pointer; margin:1rem 0 0.4rem; }
+    .pp-range-labels { display:flex; justify-content:space-between; font-size:0.85rem; color:var(--pp-muted); margin-bottom:1.5rem; }
+    .pp-range-labels:last-child { margin-bottom:0; }
+    .pp-lab .pp-message { font-size:0.9rem; min-height:1.6em; padding-left:0.75rem; border-left:3px solid #5977d0; }
+    .pp-lab[data-invalid="true"] .pp-message { border-color:#bd573c; color:#9f402b; }
+    .pp-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:0.75rem; }
+    .pp-metrics div { display:grid; gap:0.5rem; background:white; padding:1rem; border:1px solid var(--pp-line); border-radius:0.5rem; }
+    .pp-metrics span { font-size:0.85rem; color:var(--pp-muted); }
+    .pp-metrics strong { font-size:clamp(1.2rem,2.6vw,1.8rem); font-variant-numeric:tabular-nums; }
+    .pp-figure { margin:1.5rem 0; }
+    .pp-chart-scroll { overflow-x:auto; }
+    .pp-chart-scroll:focus-visible { outline:3px solid #5977d0; outline-offset:3px; }
+    .pp-figure svg { width:100%; min-width:760px; height:auto; background:white; border:1px solid var(--pp-line); border-radius:0.65rem; }
+    .pp-figure svg text { fill:#4a626c; font:14px sans-serif; }
+    .pp-figure svg [data-grid] line { stroke:#e6ecef; }
+    .pp-figure svg [data-current] { transition:cx 80ms linear,cy 80ms linear; }
+    .pp-figure figcaption { display:flex; flex-wrap:wrap; gap:0.5rem 1rem; font-size:0.85rem; color:var(--pp-muted); margin-top:0.75rem; }
+    .pp-key-current { color:#4360b5; } .pp-key-best { color:#9b5f15; } .pp-key-min { color:#287044; }
+    .pp-decision { display:flex; gap:1rem; align-items:center; justify-content:space-between; padding:1.25rem; border-radius:0.6rem; background:#e3edef; margin:1.5rem 0; }
+    .pp-decision span { display:block; font-size:0.9rem; }
+    .pp-decision strong { display:block; font-size:1.5rem; margin:0.5rem 0; }
+    .pp-lab .pp-decision p { margin:0; font-size:0.9rem; }
+    .pp-table-wrap { overflow-x:auto; margin:1rem 0; }
+    .pp-lab table { width:100%; margin:0; font-size:0.9rem; border-collapse:collapse; background:white; }
+    .pp-lab caption { text-align:left; font-weight:600; padding:0.5rem 0; color:var(--pp-ink); }
+    .pp-lab th,.pp-lab td { white-space:nowrap; text-align:right; padding:0.8rem; border:1px solid var(--pp-line); color:var(--pp-ink); background:white; }
+    .pp-lab th:first-child { text-align:left; } .pp-lab thead th { background:#eaf0f2; }
+    .pp-scenarios { padding:1rem 0; margin:1rem 0; border-top:1px solid var(--pp-line); border-bottom:1px solid var(--pp-line); }
+    .pp-scenarios summary { cursor:pointer; font-weight:600; }
+    @media(max-width:650px) { .pp-assets,.pp-assumptions { grid-template-columns:1fr; } .pp-metrics { grid-template-columns:repeat(2,1fr); } .pp-decision { align-items:flex-start; flex-direction:column; } .pp-sliders { padding:0.9rem; } }
+    @media(prefers-reduced-motion:reduce) { .pp-figure svg [data-current] { transition:none; } }
+</style>

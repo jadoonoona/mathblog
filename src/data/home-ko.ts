@@ -1,12 +1,13 @@
 import type { FeaturedProject, InterestArea } from './home';
 
 export const INTEREST_AREAS_KO: InterestArea[] = [
-    { number: '01', title: '응용수학과 통계 & 컴퓨터공학', description: '', topics: ['선형대수', '확률', '회귀분석'], link: 'ko/projects/mathematics/', projectCategory: 'mathematics', linkLabel: '프로젝트 보기' },
-    { number: '02', title: '금융', description: '금융과 관련된 다양한 주제를 다룹니다.', topics: ['주식', '부동산', '거시경제'], link: 'ko/projects/finance/', projectCategory: 'finance', linkLabel: '프로젝트 보기' },
-    { number: '03', title: '앱/웹 개발', description: '평소 필요로 하던 것들을 앱으로 만들고 있습니다.', topics: ['모바일 앱 개발', 'React Native', 'Supabase'], link: 'ko/projects/app-web/', projectCategory: 'app-web', linkLabel: '프로젝트 보기' },
+    { number: '01', title: '응용수학과 통계 & 컴퓨터공학', description: '', introduction: '현재 공부하고 있는 분야의 지식과 개념을 정리하고, 배움의 과정에서 얻은 인사이트를 기록하는 공간입니다.', topics: ['선형대수', '확률', '회귀분석'], link: 'ko/projects/mathematics/', projectCategory: 'mathematics', linkLabel: '프로젝트 보기' },
+    { number: '02', title: '금융', description: '금융과 관련된 다양한 주제를 다룹니다.', introduction: '금융시장, 투자, 리스크 관리 및 부동산 금융에 대한 관심을 바탕으로, 데이터를 활용한 분석과 금융 모델링 프로젝트를 공유하는 공간입니다. 이론적 지식을 실제 금융시장에 적용하며 다양한 인사이트를 탐구합니다.', topics: ['주식', '부동산', '거시경제'], link: 'ko/projects/finance/', projectCategory: 'finance', linkLabel: '프로젝트 보기' },
+    { number: '03', title: '앱/웹 개발', description: '평소 필요로 하던 것들을 앱으로 만들고 있습니다.', introduction: '일상 속 아이디어를 실제 서비스로 구현하는 것을 즐기며, 취미로 앱과 웹 서비스를 개발하고 있습니다. 직접 개발한 여행 플래너 앱 Our Trip Plan을 비롯해 다양한 개발 프로젝트와 그 과정을 소개합니다.', topics: ['모바일 앱 개발', 'React Native', 'Supabase'], link: 'ko/projects/app-web/', projectCategory: 'app-web', linkLabel: '프로젝트 보기' },
 ];
 
 export const FEATURED_PROJECTS_KO: FeaturedProject[] = [
+    { number: '10', title: '두 개의 리츠, 하나의 최적 비중: 부동산 포트폴리오 실험실', description: '오피스·물류 리츠의 비중을 움직여 최대 샤프·최소 위험 배분을 찾고 금리·상관 변화에 따른 민감도를 비교합니다.', tags: ['부동산 금융', '포트폴리오', '인터랙티브'], link: 'projects/property-portfolio/', linkLabel: '포트폴리오 실험하기', category: 'finance', subcategory: 'financial-modelling-for-real-estate', status: '브라우저 시뮬레이션 · 실험용 가정' },
     { number: '09', title: '상장 리츠 위험 수익 분석 대시보드', description: '종목을 선택하고 미리 계산한 분석 결과로 리츠 재무비율·FFO 근사·주가 위험과 수익을 살펴봅니다.', tags: ['금융', 'DART', '재무제표'], link: 'projects/dart-financials/', linkLabel: '재무자료 보기', category: 'finance', subcategory: 'financial-modelling-for-real-estate', status: '분석 결과 · 최근 2년' },
     { number: '08', title: '한국과 미국의 신용 금리 성장률로 읽는 한국 부동산 경기', description: 'BIS·FRED의 실제 비교 그래프와 강의 노트를 바탕으로 대출 부담, 소득 전망, 부동산 거래심리를 해설합니다.', tags: ['부동산', '거시경제', 'BIS', 'FRED'], link: 'projects/korea-us-macro-housing/', linkLabel: '과제 해설 읽기', category: 'finance', subcategory: 'research-and-analysis', status: '원자료와 그래프 · 2026년 12월 2일' },
     { number: '07', title: '채권금리로 주식시장을 읽을 수 있을까?', description: '2년·10년 수익률곡선의 네 국면과 성장·고용이 유지될 때 불 스티프너가 주식에 우호적일 수 있는 이유를 살펴봅니다.', tags: ['금융', '수익률곡선', '주식'], link: 'ko/projects/bond-yields-and-equities/', linkLabel: '프레임워크 읽기', category: 'finance', subcategory: 'research-and-analysis', status: '학습 프로젝트 · 시나리오 분석' },

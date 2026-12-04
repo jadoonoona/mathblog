@@ -2,6 +2,7 @@ export interface InterestArea {
     number: string;
     title: string;
     description: string;
+    introduction?: string;
     topics: string[];
     link: string;
     projectCategory: string;
@@ -22,12 +23,13 @@ export interface FeaturedProject {
 }
 
 export const INTEREST_AREAS: InterestArea[] = [
-    { number: '01', title: 'Mathematics & Statistics and Computer Science', description: 'Building the quantitative foundation for better questions and clearer decisions.', topics: ['Linear algebra', 'Probability', 'Regression', 'Quantitative methods'], link: 'projects/mathematics/', projectCategory: 'mathematics', linkLabel: 'Explore area' },
-    { number: '02', title: 'Finance', description: 'Studying how capital, markets, and real-world constraints shape value.', topics: ['Equity', 'Property', 'Macro', 'Valuation'], link: 'projects/finance/', projectCategory: 'finance', linkLabel: 'View projects' },
-    { number: '03', title: 'App/Web development', description: 'Making useful tools where analysis meets thoughtful product design.', topics: ['Mobile development', 'React Native', 'Supabase', 'Product design'], link: 'projects/app-web/', projectCategory: 'app-web', linkLabel: 'View projects' },
+    { number: '01', title: 'Mathematics & Statistics and Computer Science', description: 'Building the quantitative foundation for better questions and clearer decisions.', introduction: 'A space to organise the knowledge and concepts I am currently studying, and to record insights gained along the way.', topics: ['Linear algebra', 'Probability', 'Regression', 'Quantitative methods'], link: 'projects/mathematics/', projectCategory: 'mathematics', linkLabel: 'Explore area' },
+    { number: '02', title: 'Finance', description: 'Studying how capital, markets, and real-world constraints shape value.', introduction: 'A space to share data-driven analysis and financial modelling projects, drawing on my interests in financial markets, investing, risk management and real estate finance. I explore insights by applying theory to real-world financial markets.', topics: ['Equity', 'Property', 'Macro', 'Valuation'], link: 'projects/finance/', projectCategory: 'finance', linkLabel: 'View projects' },
+    { number: '03', title: 'App/Web development', description: 'Making useful tools where analysis meets thoughtful product design.', introduction: 'I enjoy turning everyday ideas into working services and develop apps and websites as a hobby. Here I share my projects and the process behind them, including Our Trip Plan, a travel planner app I built.', topics: ['Mobile development', 'React Native', 'Supabase', 'Product design'], link: 'projects/app-web/', projectCategory: 'app-web', linkLabel: 'View projects' },
 ];
 
 export const FEATURED_PROJECTS: FeaturedProject[] = [
+    { number: '10', title: 'Two REITs, One Allocation: A Property Portfolio Lab', description: 'Adjust office and logistics REIT weights, compare maximum Sharpe and minimum risk allocations, and test rate shocks under a volatility budget. Article in Korean.', tags: ['Real Estate', 'Portfolio Optimisation', 'Interactive'], link: 'projects/property-portfolio/', linkLabel: 'Open portfolio lab (Korean)', category: 'finance', subcategory: 'financial-modelling-for-real-estate', status: 'Browser simulation · Illustrative assumptions' },
     { number: '09', title: 'Listed REIT Risk and Return Dashboard', description: 'Explore precomputed, periodically updated REIT financial ratios, approximate FFO, price returns, drawdowns and volatility.', tags: ['Finance', 'DART', 'Financial Statements'], link: 'projects/dart-financials/', linkLabel: 'Explore financials (Korean)', category: 'finance', subcategory: 'financial-modelling-for-real-estate', status: 'Saved analysis · Latest 2 years' },
     { number: '08', title: 'Korea and US Macro Indicators and Korean Housing', description: 'BIS credit-to-GDP, FRED interest rates and real GDP growth, with Korean explanations of housing cycles and transaction sentiment.', tags: ['Finance', 'Housing', 'BIS', 'FRED'], link: 'projects/korea-us-macro-housing/', linkLabel: 'Read analysis (Korean)', category: 'finance', subcategory: 'research-and-analysis', status: 'Data and charts · 2 Dec 2026' },
     { number: '07', title: 'Can Bond Yields Help Read the Equity Market?', description: 'Understand 2s10s curve regimes and why a bull steepener supports equities only when growth and employment hold up.', tags: ['Finance', 'Yield Curve', 'Equities'], link: 'projects/bond-yields-and-equities/', linkLabel: 'Read framework', category: 'finance', subcategory: 'research-and-analysis', status: 'Learning project · Scenario framework' },

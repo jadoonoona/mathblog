@@ -1,0 +1,9 @@
+{
+  "maximum": 30324301755.036858,
+  "discount": 0,
+  "per_pyeong": null,
+  "binding": "Target equity IRR",
+  "method": "bisection after monotonic grid check",
+  "search_upper": 56000000000,
+  "search_capped": false
+}

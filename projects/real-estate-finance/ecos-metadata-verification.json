@@ -1,0 +1,11 @@
+{
+  "verified_date": "2026-12-04",
+  "source": "Official ECOS StatisticItemList sample endpoints; pages 1–10 and 11–20. No economic observations are included here.",
+  "series": [
+    {"STAT_CODE": "722Y001", "ITEM_CODE": "0101000", "ITEM_NAME": "Bank of Korea Base Rate", "CYCLE": "M", "UNIT_NAME": "Percent Per Annum"},
+    {"STAT_CODE": "817Y002", "ITEM_CODE": "010200000", "ITEM_NAME": "Treasury Bonds (3-year)", "CYCLE": "D", "UNIT_NAME": "Percent Per Annum"},
+    {"STAT_CODE": "817Y002", "ITEM_CODE": "010502000", "ITEM_NAME": "CD (91-day)", "CYCLE": "D", "UNIT_NAME": "Percent Per Annum"},
+    {"STAT_CODE": "817Y002", "ITEM_CODE": "010300000", "ITEM_NAME": "Corporate Bonds (3-year, AA-)", "CYCLE": "D", "UNIT_NAME": "Percent Per Annum"}
+  ],
+  "live_validation": "A full authenticated historical query still requires BOK_ECOS_API_KEY. Every live run re-verifies metadata before relying on these codes."
+}

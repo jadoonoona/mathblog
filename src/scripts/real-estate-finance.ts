@@ -1,0 +1,1247 @@
+import {
+  createTranslator,
+  translateModelError,
+  type FinanceLanguage,
+} from "../lib/real-estate-i18n";
+import {
+  defaults,
+  model,
+  optimise,
+  residualLand,
+  scenarios,
+  scenario,
+  sensitivities,
+  simulate,
+  quantile,
+  type Assumptions,
+  type Result,
+  type Macro,
+  type Observation,
+  type Simulation,
+} from "../lib/real-estate-finance";
+const root = document.querySelector<HTMLElement>("#real-estate-lab");
+if (root) initialise(root);
+async function initialise(root: HTMLElement) {
+  const lang: FinanceLanguage = root.dataset.lang === "ko" ? "ko" : "en";
+  const ko = lang === "ko";
+  const t = createTranslator(lang);
+  const locale = ko ? "ko-KR" : "en-GB";
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
+    root.querySelector<T>(`#${id}`)!;
+  const esc = (v: unknown) =>
+    String(v ?? "").replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c]!,
+    );
+  const number = (v: number | null | undefined, d = 2) =>
+    v == null || !Number.isFinite(v)
+      ? t("N/A")
+      : v.toLocaleString(locale, {
+          minimumFractionDigits: d,
+          maximumFractionDigits: d,
+        });
+  const bn = (v: number | null | undefined) =>
+      v == null ? t("N/A") : number(v / 1e9),
+    pct = (v: number | null | undefined) =>
+      v == null ? t("N/A") : `${number(v * 100)}%`,
+    times = (v: number | null | undefined) =>
+      v == null ? t("N/A") : `${number(v)}${ko ? "배" : "x"}`;
+  const labels: Record<string, string> = {
+    going_cap: t("Going-in cap rate"),
+    exit_cap: t("Exit cap rate"),
+    fixed_rate: t("Senior borrowing rate"),
+    ltc: t("Senior LTC"),
+    land_cost: t("Land acquisition cost"),
+    overrun: t("Construction cost overrun"),
+    cd_shock: t("CD rate shock"),
+    treasury_shock: t("Treasury rate shock"),
+    premium: t("Property premium"),
+    growth: t("Rental growth"),
+    rental_growth: t("Rental growth"),
+  };
+  const phaseLabel = (phase: string) =>
+    ko && phase === "Construction" ? "공사" : t(phase);
+  const label = (s: string) =>
+    t(labels[s] ?? s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()));
+  const kpis = (id: string, cards: [string, string, string?][]) => {
+    $(id).classList.add("re-kpis");
+    $(id).innerHTML = cards
+      .map(
+        ([title, value, note]) =>
+          `<div class="re-kpi"><span>${esc(title)}</span><strong>${esc(value)}</strong>${note ? `<small>${esc(note)}</small>` : ""}</div>`,
+      )
+      .join("");
+  };
+  const table = (
+    id: string,
+    title: string,
+    headers: string[],
+    rows: unknown[][],
+  ) => {
+    $(id).innerHTML = tableHtml(title, headers, rows);
+  };
+  const tableHtml = (title: string, headers: string[], rows: unknown[][]) =>
+    `<div class="re-table-wrap"><table><caption>${esc(title)}</caption><thead><tr>${headers.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((v, i) => (i === 0 ? `<th scope="row">${esc(v)}</th>` : `<td>${esc(v)}</td>`)).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const palette = ["#0d9488", "#c08b36", "#7378cb", "#d16975"];
+  type Series = { name: string; values: (number | null)[]; colour?: string };
+  function chart(
+    id: string,
+    title: string,
+    xs: number[],
+    series: Series[],
+    xf: (n: number) => string,
+    yf: (n: number) => string,
+  ) {
+    const values = series.flatMap((s) =>
+      s.values.filter((v): v is number => v !== null && Number.isFinite(v)),
+    );
+    if (!values.length) {
+      $(id).innerHTML =
+        `<h3>${esc(title)}</h3><p class="re-muted">${esc(t("No applicable values. Debt-free structures have no debt service coverage ratio."))}</p>`;
+      return;
+    }
+    const min = Math.min(...values),
+      max = Math.max(...values),
+      pad = Math.max((max - min) * 0.12, Math.abs(max) * 0.03, 0.01),
+      low = min - pad,
+      high = max + pad;
+    const xmin = Math.min(...xs),
+      xmax = Math.max(...xs),
+      x = (i: number) =>
+        65 + (xmax === xmin ? 0.5 : (xs[i] - xmin) / (xmax - xmin)) * 610,
+      y = (v: number) => 215 - ((v - low) / (high - low)) * 175;
+    const lines = series
+      .map((s, j) => {
+        let path = "";
+        s.values.forEach((v, i) => {
+          if (v === null) {
+            path += " ";
+            return;
+          }
+          path += `${i === 0 || s.values[i - 1] === null ? "M" : "L"}${x(i)},${y(v)} `;
+        });
+        return (
+          `<path d="${path}" fill="none" stroke="${s.colour || palette[j % 4]}" stroke-width="2.4"/>` +
+          s.values
+            .map((v, i) =>
+              v === null
+                ? ""
+                : `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${s.colour || palette[j % 4]}"><title>${esc(`${s.name} · ${xf(xs[i])}: ${yf(v)}`)}</title></circle>`,
+            )
+            .join("")
+        );
+      })
+      .join("");
+    const ticks = Array.from({ length: 5 }, (_, i) => {
+      const v = low + ((high - low) * i) / 4;
+      return `<line class="re-grid" x1="65" x2="675" y1="${y(v)}" y2="${y(v)}"/><text x="57" y="${y(v) + 4}" text-anchor="end">${esc(yf(v))}</text>`;
+    }).join("");
+    const indices = [
+      ...new Set([0, Math.floor((xs.length - 1) / 2), xs.length - 1]),
+    ];
+    $(id).innerHTML =
+      `<h3>${esc(title)}</h3><div class="re-legend">${series.map((s, j) => `<span><i style="background:${s.colour || palette[j % 4]}"></i>${esc(s.name)}</span>`).join("")}</div><svg viewBox="0 0 710 260" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${ticks}${lines}${indices.map((i) => `<text x="${x(i)}" y="245" text-anchor="middle">${esc(xf(xs[i]))}</text>`).join("")}</svg><details><summary>${esc(t("View chart data"))}</summary>${tableHtml(
+        title,
+        [t("Period / input"), ...series.map((s) => s.name)],
+        xs.map((v, i) => [
+          xf(v),
+          ...series.map((s) =>
+            s.values[i] === null ? t("N/A") : yf(s.values[i]!),
+          ),
+        ]),
+      )}</details>`;
+  }
+  function histogram(
+    id: string,
+    title: string,
+    values: number[],
+    format: (v: number) => string,
+  ) {
+    if (!values.length) {
+      $(id).innerHTML =
+        `<h3>${esc(title)}</h3><p>${esc(t("No defined IRRs."))}</p>`;
+      return;
+    }
+    let low = Math.min(...values),
+      high = Math.max(...values);
+    if (high === low) {
+      low -= 0.01;
+      high += 0.01;
+    }
+    const bins = Array(30).fill(0) as number[];
+    values.forEach(
+      (v) => bins[Math.min(29, Math.floor(((v - low) / (high - low)) * 30))]++,
+    );
+    const largest = Math.max(...bins),
+      x = (i: number) => 65 + i * 20;
+    $(id).innerHTML =
+      `<h3>${esc(title)}</h3><svg viewBox="0 0 710 270" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${[0, 0.5, 1].map((a) => `<text x="55" y="${220 - a * 170}" text-anchor="end">${Math.round(a * largest)}</text><line class="re-grid" x1="65" x2="665" y1="${220 - a * 170}" y2="${220 - a * 170}"/>`).join("")}${bins.map((n, i) => `<rect tabindex="0" x="${x(i)}" y="${220 - (n / largest) * 170}" width="18" height="${(n / largest) * 170}" fill="${palette[0]}"><title>${esc(`${format(low + ((high - low) * i) / 30)} ${ko ? "~" : "to"} ${format(low + ((high - low) * (i + 1)) / 30)}: ${n}${ko ? "회" : " simulations"}`)}</title></rect>`).join("")}<text x="65" y="248">${esc(format(low))}</text><text x="665" y="248" text-anchor="end">${esc(format(high))}</text><text x="10" y="25">${esc(t("Count"))}</text></svg>`;
+  }
+  function download(name: string, value: string, type: string) {
+    const a = document.createElement("a"),
+      url = URL.createObjectURL(new Blob([value], { type }));
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  let p: Assumptions = structuredClone(defaults),
+    m: Macro,
+    history: Observation[] = [],
+    r: Result,
+    simulation: Simulation | null = null,
+    revision = 0,
+    valid = false,
+    simulationFresh = false;
+  let mode = "",
+    custom: {
+      name: string;
+      treasury: number;
+      cd: number;
+      vacancy: number;
+      growth: number;
+      overrun: number;
+      delay: number;
+      expansion: number;
+    }[] = [];
+  const simulationIds = [
+    "simulation-results",
+    "irr-histogram",
+    "npv-histogram",
+    "cdf-chart",
+    "scatter-chart",
+    "box-chart",
+    "percentile-table",
+    "risk-drivers",
+  ];
+  function markStale() {
+    simulationFresh = false;
+    revision++;
+    $("simulation-status").textContent = t(
+      "Outdated — rerun simulation for the edited assumptions. Previous charts, if shown, belong to an earlier case.",
+    );
+    $("export-simulation").setAttribute("disabled", "");
+    simulationIds.forEach((id) => $(id).classList.add("re-stale"));
+    const el = root.querySelector("[data-downside]");
+    if (el) el.textContent = t("Rerun required");
+  }
+  function renderScenarios() {
+    const results = [
+      ...scenarios(p, m).map((s) => ({ ...s, name: t(s.name) })),
+      ...custom.map((s) =>
+        scenario(
+          p,
+          m,
+          s.name,
+          s.treasury,
+          s.cd,
+          s.vacancy,
+          s.growth,
+          s.overrun,
+          s.delay,
+          s.expansion,
+        ),
+      ),
+    ];
+    const fields: [
+      string,
+      keyof (typeof results)[number],
+      (n: number | null) => string,
+    ][] = [
+      [t("Completion property value"), "property_value", bn],
+      [t("Completion DCF"), "completion_dcf", bn],
+      [t("Total development uses"), "total_cost", bn],
+      [t("Required funding equity"), "funding_equity", bn],
+      [t("Lifetime interest"), "total_interest", bn],
+      [t("Project IRR"), "project_irr", pct],
+      [t("Equity IRR"), "equity_irr", pct],
+      [t("Project NPV"), "project_npv", bn],
+      [t("Equity NPV"), "equity_npv", bn],
+      [t("Stabilised LTV"), "ltv", pct],
+      [t("Minimum DSCR"), "min_dscr", times],
+      [t("Exit debt shortfall"), "shortfall", bn],
+    ];
+    table(
+      "scenario-table",
+      t("Scenario comparison · monetary values KRW bn"),
+      [t("Metric"), ...results.map((s) => s.name)],
+      fields.map(([title, key, format]) => [
+        title,
+        ...results.map((s) => format(s[key] as number | null)),
+      ]),
+    );
+    chart(
+      "scenario-chart",
+      t("Scenario equity return"),
+      results.map((_, i) => i),
+      [{ name: t("Equity IRR"), values: results.map((s) => s.equity_irr) }],
+      (i) => results[i].name,
+      pct,
+    );
+  }
+  function render() {
+    r = model(p, m);
+    valid = true;
+    kpis("overview-kpis", [
+      [
+        t("Property value"),
+        bn(r.property_value),
+        t("Stabilised, at completion"),
+      ],
+      [
+        t("Total development cost"),
+        bn(r.total_cost),
+        t("Includes financing & reserve"),
+      ],
+      [t("Project IRR"), pct(r.project_irr), t("Unlevered")],
+      [t("Equity IRR"), pct(r.equity_irr), t("After financing")],
+      [
+        t("Equity NPV"),
+        bn(r.equity_npv),
+        `${pct(p.equity_discount)} ${ko ? "자기자본 할인율" : "discount rate"}`,
+      ],
+      [
+        t("Stabilised LTV"),
+        pct(r.ltv),
+        t("Completion debt / direct-cap value"),
+      ],
+      [
+        t("Minimum DSCR"),
+        times(r.min_dscr),
+        t("Operating period; excludes balloon"),
+      ],
+      [
+        t("Nominal equity loss probability"),
+        simulationFresh && simulation
+          ? pct(simulation.probabilities.nominal_loss)
+          : t("Rerun required"),
+        t("Model-implied; latest simulation only"),
+      ],
+    ]);
+    $("overview-kpis")
+      .lastElementChild!.querySelector("strong")!
+      .setAttribute("data-downside", "");
+    $("model-warnings").innerHTML = r.warnings
+      .map((w) => `<p>${esc(t(w))}</p>`)
+      .join("");
+    kpis("valuation-kpis", [
+      [
+        t("Direct capitalisation value"),
+        bn(r.property_value),
+        t("At completion"),
+      ],
+      [
+        t("Property DCF at completion"),
+        bn(r.completion_dcf),
+        t("Operating flows + net exit"),
+      ],
+      [
+        t("Present property DCF"),
+        bn(r.present_dcf),
+        t("At initial investment date"),
+      ],
+      [
+        t("Development project NPV"),
+        bn(r.project_npv),
+        t("Includes land & development costs"),
+      ],
+    ]);
+    table(
+      "noi-table",
+      t("First operating-year NOI bridge"),
+      [t("Item"), t("KRW bn")],
+      [
+        [t("Gross potential rent"), bn(r.gross_rent)],
+        [t("Vacancy loss"), bn(-r.vacancy_loss)],
+        [t("Parking & other income"), bn(p.parking_income + p.other_income)],
+        [t("Effective gross income"), bn(r.egi)],
+        [t("Operating expenses"), bn(-r.opex)],
+        [t("Net operating income"), bn(r.noi)],
+        [
+          t("Capex & leasing (below NOI)"),
+          bn(p.annual_capex + p.annual_leasing),
+        ],
+      ],
+    );
+    const caps = Array.from({ length: 9 }, (_, i) =>
+      Math.max(0.005, r.going_cap + (i - 4) * 0.005),
+    );
+    chart(
+      "cap-chart",
+      t("Going-in capitalisation sensitivity"),
+      caps,
+      [
+        {
+          name: t("Completion value (KRW bn)"),
+          values: caps.map(
+            (going_cap) => model({ ...p, going_cap }, m).property_value / 1e9,
+          ),
+        },
+      ],
+      pct,
+      (v) => number(v, 1),
+    );
+    const op = r.rows.filter(
+      (row) => row.phase === "Operation" || row.phase === "Exit",
+    );
+    chart(
+      "property-chart",
+      t("Annual property cash flow forecast"),
+      op.map((row) => row.year),
+      [
+        { name: t("NOI (KRW bn)"), values: op.map((row) => row.noi / 1e9) },
+        {
+          name: t("Cash flow before exit (KRW bn)"),
+          values: op.map((row) => (row.noi - row.capex) / 1e9),
+        },
+      ],
+      (v) => (ko ? `${v}년 차` : `Year ${v}`),
+      (v) => number(v, 1),
+    );
+    kpis("debt-kpis", [
+      [
+        t("Actual completion LTC"),
+        pct(r.ltc),
+        t("Includes capitalised interest"),
+      ],
+      [
+        t("Debt yield"),
+        pct(r.debt_yield),
+        t("First-year NOI / completion debt"),
+      ],
+      [t("Minimum ICR"), times(r.min_icr), t("NOI / interest")],
+      [
+        t("Exit repayment coverage"),
+        times(r.exit_coverage),
+        t("Net sale / exit balloon"),
+      ],
+      [
+        t("Outstanding at completion"),
+        bn(r.completion_debt),
+        t("Senior + mezzanine"),
+      ],
+      [
+        t("Lifetime interest"),
+        bn(r.total_interest),
+        t("Construction + operations"),
+      ],
+      [
+        t("Exit debt repayment"),
+        bn(r.exit_debt),
+        t("After final scheduled amortisation"),
+      ],
+      [
+        t("Exit repayment shortfall"),
+        bn(r.shortfall),
+        t("Before same-year operating cash"),
+      ],
+    ]);
+    table(
+      "sources-uses",
+      t("Sources and uses at completion"),
+      [t("Source / use"), t("KRW bn")],
+      [
+        [t("Senior base commitment"), bn(r.senior_commitment)],
+        [t("Mezzanine base commitment"), bn(r.mezz_commitment)],
+        [
+          t("Capitalised construction interest"),
+          bn(p.capitalise_interest ? r.construction_interest : 0),
+        ],
+        [t("Funding equity"), bn(r.funding_equity)],
+        [t("Total sources"), bn(r.completion_debt + r.funding_equity)],
+        [t("Land acquisition"), bn(p.land_cost)],
+        [t("Construction"), bn(p.construction_cost)],
+        [t("Other development costs"), bn(p.other_cost)],
+        [
+          t("Contingency"),
+          bn((p.construction_cost + p.other_cost) * p.contingency),
+        ],
+        [t("Financing fees"), bn(r.fees)],
+        [t("Construction interest"), bn(r.construction_interest)],
+        [t("Liquidity reserve"), bn(p.liquidity_reserve)],
+        [t("Total uses"), bn(r.total_cost)],
+        [
+          t("Reconciliation difference"),
+          bn(r.completion_debt + r.funding_equity - r.total_cost),
+        ],
+      ],
+    );
+    const debtFraction = r.total_cost ? r.completion_debt / r.total_cost : 0;
+    $("funding-chart").innerHTML =
+      `<h3>${esc(t("Development funding mix"))}</h3><svg viewBox="0 0 710 180" role="img" aria-label="${esc(t("Debt"))} ${pct(debtFraction)}, ${esc(t("Equity"))} ${pct(1 - debtFraction)}"><title>${esc(t("Debt and equity as a share of total funding uses"))}</title><rect x="20" y="40" width="${670 * debtFraction}" height="55" fill="${palette[0]}"/><rect x="${20 + 670 * debtFraction}" y="40" width="${670 * (1 - debtFraction)}" height="55" fill="${palette[1]}"/><text x="20" y="125">${esc(t("Debt"))} ${pct(debtFraction)}</text><text x="690" y="125" text-anchor="end">${esc(t("Equity"))} ${pct(1 - debtFraction)}</text></svg><p class="re-muted">${esc(t("Funding equity covers development uses. Actual lifetime equity contributions may also include operating deficits."))}</p>`;
+    chart(
+      "debt-chart",
+      t("Debt drawdown, balance and repayment"),
+      r.rows.map((row) => row.year),
+      [
+        {
+          name: t("Outstanding (KRW bn)"),
+          values: r.rows.map((row) => row.balance / 1e9),
+        },
+        {
+          name: t("New base-facility draws (KRW bn)"),
+          values: r.rows.map((row) => row.debt_draw / 1e9),
+        },
+        {
+          name: t("Principal repaid (KRW bn)"),
+          values: r.rows.map((row) => (row.principal + row.balloon) / 1e9),
+        },
+      ],
+      (v) => (ko ? `${v}년 차` : `Year ${v}`),
+      (v) => number(v, 1),
+    );
+    chart(
+      "interest-chart",
+      t("Annual interest expense"),
+      r.rows.map((row) => row.year),
+      [
+        {
+          name: t("Interest (KRW bn)"),
+          values: r.rows.map((row) => row.interest / 1e9),
+        },
+      ],
+      (v) => (ko ? `${v}년 차` : `Year ${v}`),
+      (v) => number(v, 1),
+    );
+    chart(
+      "dscr-chart",
+      t("Operating debt service coverage"),
+      op.map((row) => row.year),
+      [
+        { name: "DSCR", values: op.map((row) => row.dscr) },
+        { name: t("Minimum constraint"), values: op.map(() => p.min_dscr) },
+      ],
+      (v) => (ko ? `${v}년 차` : `Year ${v}`),
+      times,
+    );
+    const opt = optimise(p, m);
+    if (!opt.feasible_count)
+      $("optimisation-results").innerHTML =
+        `<p class="re-notice">${esc(t("No feasible capital structure satisfies all configured return and financing constraints."))}</p>`;
+    else
+      table(
+        "optimisation-results",
+        t("Independent financing objectives"),
+        [
+          t("Objective"),
+          t("Senior LTC"),
+          t("Debt (bn)"),
+          t("Funding equity (bn)"),
+          t("Equity IRR"),
+          t("Equity NPV (bn)"),
+        ],
+        [
+          [t("Maximum feasible debt"), opt.max_debt],
+          [t("Maximum equity IRR"), opt.max_irr],
+          [t("Maximum equity NPV"), opt.max_npv],
+          [t("Minimum funding equity"), opt.min_equity],
+        ].map(([name, q]) => {
+          const v = q as NonNullable<typeof opt.max_debt>;
+          return [
+            name,
+            pct(v.ltc),
+            bn(v.completion_debt),
+            bn(v.funding_equity),
+            pct(v.equity_irr),
+            bn(v.equity_npv),
+          ];
+        }),
+      );
+    chart(
+      "ltc-irr-chart",
+      t("Risk–return trade-off · equity IRR by senior LTC"),
+      opt.points.map((q) => q.ltc),
+      [
+        {
+          name: t("All structures"),
+          values: opt.points.map((q) => q.equity_irr),
+          colour: palette[3],
+        },
+        {
+          name: t("Feasible structures"),
+          values: opt.points.map((q) => (q.feasible ? q.equity_irr : null)),
+          colour: palette[0],
+        },
+      ],
+      pct,
+      pct,
+    );
+    chart(
+      "ltc-dscr-chart",
+      t("Debt service coverage by senior LTC"),
+      opt.points.map((q) => q.ltc),
+      [
+        {
+          name: t("All structures"),
+          values: opt.points.map((q) => q.min_dscr),
+          colour: palette[3],
+        },
+        {
+          name: t("Feasible structures"),
+          values: opt.points.map((q) => (q.feasible ? q.min_dscr : null)),
+          colour: palette[0],
+        },
+        {
+          name: t("Minimum constraint"),
+          values: opt.points.map(() => p.min_dscr),
+        },
+      ],
+      pct,
+      times,
+    );
+    $("timeline").innerHTML = r.rows
+      .map(
+        (row) =>
+          `<span>${ko ? `${row.year}년 차` : `Year ${row.year}`}<br/>${esc(phaseLabel(row.phase))}</span>`,
+      )
+      .join("");
+    kpis("feasibility-kpis", [
+      [t("Unlevered project IRR"), pct(r.project_irr)],
+      [t("Levered equity IRR"), pct(r.equity_irr)],
+      [t("Equity multiple"), times(r.equity_multiple)],
+      [t("Return on cost"), pct(r.return_on_cost)],
+      [
+        t("Development profit"),
+        bn(r.development_profit),
+        t("Before financing"),
+      ],
+      [t("Development margin"), pct(r.development_margin)],
+      [t("First-year cash-on-cash"), pct(r.cash_on_cash)],
+      [t("Profit on equity"), pct(r.profit_on_equity)],
+    ]);
+    table(
+      "cashflow-table",
+      t("Annual cash flow schedule · KRW bn"),
+      [
+        t("Year"),
+        t("Phase"),
+        t("Development expenditure"),
+        t("Debt draws"),
+        t("Interest"),
+        t("Capitalised interest"),
+        t("Fees"),
+        t("Gross rent"),
+        t("Vacancy loss"),
+        t("Effective income"),
+        t("Operating expenses"),
+        "NOI",
+        t("Capex & leasing"),
+        t("Debt service"),
+        t("Scheduled principal"),
+        t("Net sale"),
+        t("Exit balloon"),
+        t("Debt balance"),
+        t("Project CF"),
+        t("Equity CF"),
+      ],
+      r.rows.map((row) => [
+        row.year,
+        phaseLabel(row.phase),
+        ...[
+          row.development,
+          row.debt_draw,
+          row.interest,
+          row.capitalised_interest,
+          row.fees,
+          row.gross_rent,
+          row.vacancy_loss,
+          row.egi,
+          row.opex,
+          row.noi,
+          row.capex,
+          row.debt_service,
+          row.principal,
+          row.exit,
+          row.balloon,
+          row.balance,
+          row.project_cf,
+          row.equity_cf,
+        ].map(bn),
+      ]),
+    );
+    let cumulative = 0;
+    chart(
+      "cumulative-chart",
+      t("Cumulative undiscounted equity cash flow"),
+      r.rows.map((row) => row.year),
+      [
+        {
+          name: t("KRW bn"),
+          values: r.rows.map((row) => (cumulative += row.equity_cf) / 1e9),
+        },
+      ],
+      (v) => (ko ? `${v}년 차` : `Year ${v}`),
+      (v) => number(v, 1),
+    );
+    kpis("break-even", [
+      [
+        t("Operating break-even monthly rent"),
+        number(r.break_even_rent, 0),
+        t("KRW per rentable pyeong"),
+      ],
+      [
+        t("Operating break-even occupancy"),
+        pct(r.break_even_occupancy),
+        t("Above 100% means unattainable"),
+      ],
+      [
+        t("Hurdle break-even exit cap"),
+        pct(r.break_even_exit_cap),
+        t("Zero equity NPV at target IRR"),
+      ],
+      [
+        t("Actual invested equity"),
+        bn(r.invested_equity),
+        t("All negative equity cash flows"),
+      ],
+    ]);
+    renderScenarios();
+    renderHeatmaps();
+    const land = residualLand(p, m),
+      failed = Object.entries(r.constraints)
+        .filter(([, v]) => !v)
+        .map(
+          ([k]) =>
+            ({
+              return: t("Equity IRR hurdle"),
+              dscr: t("Minimum DSCR"),
+              ltv: t("Maximum LTV"),
+              exit: t("Exit repayment"),
+            })[k],
+        );
+    const status = !r.feasible
+      ? "Fail"
+      : (r.min_dscr !== null && r.min_dscr < p.min_dscr + 0.1) ||
+          (r.ltv !== null && r.ltv > p.max_ltv - 0.05)
+        ? "Conditional"
+        : "Pass";
+    $("decision-summary").innerHTML =
+      `<div class="re-decision ${status.toLowerCase()}"><strong>${esc(t(status))} · ${esc(t("Current underwriting case"))}</strong><p>${esc(failed.length ? (ko ? `미충족 제약: ${failed.join(", ")}.` : `Constraints not satisfied: ${failed.join(", ")}.`) : status === "Conditional" ? t("All hard constraints pass, with limited coverage or leverage headroom.") : t("All configured return and financing constraints are satisfied."))}</p><p>${esc(r.equity_npv < 0 ? t("Equity NPV is negative at the selected discount rate.") : t("Equity NPV is non-negative at the selected discount rate."))} ${esc(land.maximum === null ? t("No feasible land price was found.") : p.land_cost > land.maximum ? t("The acquisition assumption exceeds supportable land value.") : t("The acquisition assumption is within the estimated land limit."))}</p></div>`;
+    kpis("land-kpis", [
+      [t("Current assumed land price"), bn(p.land_cost)],
+      [t("Maximum supportable land price"), bn(land.maximum)],
+      [t("Required acquisition discount"), bn(land.discount)],
+      [
+        t("Maximum price per site pyeong"),
+        land.per_pyeong === null
+          ? t("Site area not provided")
+          : number(land.per_pyeong, 0),
+        t("KRW / site pyeong"),
+      ],
+      [
+        t("Maximum feasible debt"),
+        bn(opt.max_debt?.completion_debt),
+        t("Configured LTC search grid"),
+      ],
+      [t("Binding land constraint"), t(land.binding)],
+    ]);
+    $("land-method").textContent =
+      `${ko ? "잔여토지가치 산정 방법" : "Residual land method"}: ${t(land.method)}. ${ko ? "탐색 상한" : "Search upper bound"}: ${bn(land.search_upper)} ${t("KRW bn")}. ${land.search_capped ? t("Upper bound remains feasible; estimate is search-capped.") : ""}`;
+    table(
+      "constraint-table",
+      t("Current investment and financing constraints"),
+      [t("Constraint"), t("Model value"), t("Threshold"), t("Assessment")],
+      [
+        [
+          t("Equity return"),
+          pct(r.equity_irr),
+          `≥ ${pct(p.target_irr)}`,
+          t(r.constraints.return ? "Pass" : "Fail"),
+        ],
+        [
+          t("Operating DSCR"),
+          times(r.min_dscr),
+          `≥ ${times(p.min_dscr)}`,
+          t(r.constraints.dscr ? "Pass" : "Fail"),
+        ],
+        [
+          t("Stabilised LTV"),
+          pct(r.ltv),
+          `≤ ${pct(p.max_ltv)}`,
+          t(r.constraints.ltv ? "Pass" : "Fail"),
+        ],
+        [
+          t("Exit shortfall"),
+          bn(r.shortfall),
+          t("0.00 bn"),
+          t(r.constraints.exit ? "Pass" : "Fail"),
+        ],
+      ],
+    );
+    $("model-error").hidden = true;
+  }
+  function renderHeatmaps() {
+    $("heatmaps").innerHTML = sensitivities(p, m)
+      .map((map) => {
+        const values = map.values.flat().filter((v): v is number => v !== null),
+          lo = Math.min(...values),
+          hi = Math.max(...values);
+        const axis = (k: string, v: number) =>
+            k === "land_cost" ? bn(v) : pct(v),
+          format = (v: number | null) =>
+            map.output === "equity_irr"
+              ? pct(v)
+              : map.output === "min_dscr"
+                ? times(v)
+                : bn(v);
+        return `<div class="re-heatmap"><h3>${esc(t(map.title))}</h3><p>${esc(t("Columns"))}: ${esc(label(map.xkey))} (${map.xkey === "land_cost" ? t("KRW bn") : "%"}) · ${esc(t("Rows"))}: ${esc(label(map.ykey))} (%)</p><div class="re-table-wrap"><table><caption>${esc(t(map.title))} ${esc(t("sensitivity"))}</caption><thead><tr><th scope="col">${esc(label(map.ykey))}</th>${map.xs.map((x) => `<th scope="col">${esc(axis(map.xkey, x))}</th>`).join("")}</tr></thead><tbody>${map.ys
+          .map(
+            (y, j) =>
+              `<tr><th scope="row">${esc(axis(map.ykey, y))}</th>${map.xs
+                .map((x, i) => {
+                  const v = map.values[j][i],
+                    base =
+                      Math.abs(x - map.base_x) < 1e-7 &&
+                      Math.abs(y - map.base_y) < 1e-7;
+                  const pos =
+                      v === null ? 0.5 : hi === lo ? 0.5 : (v - lo) / (hi - lo),
+                    colour = pos >= 0.5 ? "var(--re-good)" : "var(--re-bad)",
+                    strength = Math.abs(pos - 0.5) * 65;
+                  return `<td tabindex="0" class="${base ? "re-base-cell" : ""}" style="background:color-mix(in srgb,${colour} ${strength}%,var(--color-bg))" title="${esc(`${label(map.xkey)} ${axis(map.xkey, x)}, ${label(map.ykey)} ${axis(map.ykey, y)}: ${format(v)}${base ? t(" · current base") : ""}`)}">${esc(format(v))}${base ? " *" : ""}</td>`;
+                })
+                .join("")}</tr>`,
+          )
+          .join(
+            "",
+          )}</tbody></table></div><div class="re-heat-legend"></div><div class="re-heat-limits"><span>${esc(t("Lower"))}: ${esc(format(lo))}</span><span>${esc(t("Higher"))}: ${esc(format(hi))}</span></div></div>`;
+      })
+      .join("");
+  }
+  function renderSimulation(s: Simulation) {
+    simulation = s;
+    simulationFresh = true;
+    simulationIds.forEach((id) => $(id).classList.remove("re-stale"));
+    $("simulation-status").textContent = ko
+      ? `현재 결과 · ${s.iterations.toLocaleString(locale)}회 · 시드 ${s.seed} · 미정의·모호한 IRR ${s.undefined_irr}건은 IRR 통계에서 제외 · ${mode === "demo" ? t("synthetic demo rate history") : t("saved ECOS rate history")}`
+      : `Current run · ${s.iterations.toLocaleString()} simulations · seed ${s.seed} · ${s.undefined_irr} undefined/ambiguous IRRs excluded from IRR statistics · ${mode === "demo" ? t("synthetic demo rate history") : t("saved ECOS rate history")}`;
+    $("export-simulation").removeAttribute("disabled");
+    const prob = s.probabilities;
+    kpis("simulation-results", [
+      [t("Mean equity IRR"), pct(s.mean_irr)],
+      [t("Median equity IRR"), pct(s.median_irr)],
+      [t("IRR standard deviation"), pct(s.sd_irr)],
+      [t("Nominal capital loss"), pct(prob.nominal_loss)],
+      [t("Negative equity NPV"), pct(prob.negative_npv)],
+      [
+        t("IRR below target"),
+        pct(prob.below_target),
+        t("Undefined IRRs disclosed separately"),
+      ],
+      [t("DSCR below 1.0x"), pct(prob.dscr_1)],
+      [t("DSCR below 1.25x"), pct(prob.dscr_125)],
+      [
+        t("LTV above 70%"),
+        pct(prob.ltv_70),
+        t("Undefined positive-debt LTV counted"),
+      ],
+      [t("Exit debt shortfall"), pct(prob.shortfall)],
+      [
+        t("Nominal loss VaR95"),
+        bn(s.var95),
+        t("Positive nominal capital loss · KRW bn"),
+      ],
+      [
+        t("Nominal loss ES95"),
+        bn(s.es95),
+        t("Mean of worst 5% nominal losses · KRW bn"),
+      ],
+    ]);
+    const irrs = s.samples
+      .flatMap((v) => (v.equity_irr === null ? [] : [v.equity_irr]))
+      .sort((a, b) => a - b);
+    histogram("irr-histogram", t("Equity IRR distribution"), irrs, pct);
+    histogram(
+      "npv-histogram",
+      t("Equity NPV distribution (KRW bn)"),
+      s.samples.map((v) => v.equity_npv / 1e9),
+      (v) => number(v, 1),
+    );
+    const cdf = irrs.filter(
+      (_, i) =>
+        i % Math.max(1, Math.floor(irrs.length / 100)) === 0 ||
+        i === irrs.length - 1,
+    );
+    chart(
+      "cdf-chart",
+      t("Cumulative equity IRR probability"),
+      cdf,
+      [
+        {
+          name: t("Cumulative probability"),
+          values: cdf.map(
+            (v) => irrs.filter((x) => x <= v).length / Math.max(1, irrs.length),
+          ),
+        },
+      ],
+      pct,
+      pct,
+    );
+    const sampled = s.samples.filter(
+      (v, i) =>
+        v.equity_irr !== null &&
+        i % Math.max(1, Math.ceil(s.samples.length / 350)) === 0,
+    );
+    if (sampled.length) {
+      const xmin = Math.min(...sampled.map((v) => v.cd)),
+        xmax = Math.max(...sampled.map((v) => v.cd)),
+        ymin = Math.min(...irrs),
+        ymax = Math.max(...irrs),
+        x = (v: number) => 70 + ((v - xmin) / (xmax - xmin || 1)) * 600,
+        y = (v: number) => 220 - ((v - ymin) / (ymax - ymin || 1)) * 170;
+      $("scatter-chart").innerHTML =
+        `<h3>${esc(t("CD benchmark vs equity IRR"))}</h3><svg viewBox="0 0 710 280" role="img" aria-label="${esc(t("Scatter plot of simulated CD rates against equity IRR"))}"><title>${esc(t("Each dot is a sampled simulation, up to 350 points displayed"))}</title>${sampled.map((v) => `<circle tabindex="0" cx="${x(v.cd)}" cy="${y(v.equity_irr!)}" r="3" fill="${palette[0]}" opacity=".65"><title>${esc(`CD ${pct(v.cd)} · ${t("Equity IRR")} ${pct(v.equity_irr)}`)}</title></circle>`).join("")}<text x="70" y="245">${esc(pct(xmin))}</text><text x="670" y="245" text-anchor="end">${esc(pct(xmax))}</text><text x="360" y="270" text-anchor="middle">${esc(t("CD benchmark (%)"))}</text><text x="8" y="40">${esc(t("Equity IRR"))}</text><text x="60" y="${y(ymin)}" text-anchor="end">${esc(pct(ymin))}</text><text x="60" y="${y(ymax)}" text-anchor="end">${esc(pct(ymax))}</text></svg><p class="re-muted">${esc(t("Up to 350 points displayed; all samples included in export."))}</p>`;
+    } else
+      $("scatter-chart").innerHTML =
+        `<p>${esc(t("No defined IRRs available for scatter plot."))}</p>`;
+    const npvs = s.samples.map((v) => v.equity_npv / 1e9).sort((a, b) => a - b);
+    $("box-chart").innerHTML =
+      `<h3>${esc(t("Equity return and NPV percentile boxes"))}</h3>${[
+        { name: t("Equity IRR"), v: irrs, format: pct },
+        {
+          name: t("Equity NPV (KRW bn)"),
+          v: npvs,
+          format: (v: number | null) => number(v),
+        },
+      ]
+        .map(({ name, v, format }) => {
+          if (!v.length)
+            return `<p>${esc(name)}: ${esc(t("no defined values."))}</p>`;
+          const q = [0.05, 0.25, 0.5, 0.75, 0.95].map((a) => quantile(v, a)!),
+            x = (n: number) => 80 + ((n - q[0]) / (q[4] - q[0] || 1)) * 540;
+          return `<p>${esc(name)} · ${esc(t("whiskers show 5th / 95th percentiles"))}</p><svg viewBox="0 0 710 100" role="img" aria-label="${esc(name)} ${esc(t("percentile box"))}"><title>${esc(q.map(format).join(", "))}</title><line x1="${x(q[0])}" x2="${x(q[4])}" y1="35" y2="35" stroke="${palette[0]}"/><rect x="${x(q[1])}" y="15" width="${Math.max(1, x(q[3]) - x(q[1]))}" height="40" fill="${palette[0]}" opacity=".3"/>${q.map((n, i) => `<line x1="${x(n)}" x2="${x(n)}" y1="${i === 2 ? 12 : 22}" y2="${i === 2 ? 58 : 48}" stroke="${palette[0]}"/><text x="${x(n)}" y="${i % 2 ? 95 : 76}" text-anchor="middle">${esc(format(n))}</text>`).join("")}</svg>`;
+        })
+        .join("")}`;
+    table(
+      "percentile-table",
+      t("Equity IRR percentiles"),
+      [t("Percentile"), t("Equity IRR")],
+      [5, 25, 50, 75, 95].map((k) => [
+        ko ? `${k}백분위수` : `${k}th`,
+        pct(s.percentiles[String(k)]),
+      ]),
+    );
+    $("risk-drivers").innerHTML =
+      `<h3>${esc(t("Risk drivers · Spearman rank correlation with equity NPV"))}</h3>` +
+      s.drivers
+        .map(
+          (d) =>
+            `<div class="re-driver"><span>${esc(label(d.driver))}</span><div class="re-driver-bar"><span style="width:${Math.abs(d.rho) * 100}%;background:${d.rho < 0 ? palette[3] : palette[0]}"></span></div><span>${number(d.rho, 3)}</span></div>`,
+        )
+        .join("");
+    const downside = root.querySelector("[data-downside]");
+    if (downside) downside.textContent = pct(prob.nominal_loss);
+  }
+  const form = $<HTMLFormElement>("assumption-form");
+  function readInputs() {
+    const q = structuredClone(defaults);
+    for (const el of form.querySelectorAll<
+      HTMLInputElement | HTMLSelectElement
+    >("[name]")) {
+      const k = el.name as keyof Assumptions;
+      let value: unknown;
+      if (k === "construction_draws")
+        value = el.value
+          .split(",")
+          .map((s) => (s.trim() === "" ? NaN : Number(s.trim())));
+      else if (k === "capitalise_interest") value = el.value === "true";
+      else if (typeof defaults[k] === "number")
+        value =
+          el.value === ""
+            ? NaN
+            : Number(el.value) * Number(el.dataset.scale || 1);
+      else value = el.value;
+      (q as Record<string, unknown>)[k] = value;
+    }
+    return q;
+  }
+  let timer: ReturnType<typeof setTimeout>;
+  function update() {
+    try {
+      const candidate = readInputs();
+      model(candidate, m);
+      p = candidate;
+      render();
+      $("run-simulation").removeAttribute("disabled");
+      $("export-cashflows").removeAttribute("disabled");
+      $("download-assumptions").removeAttribute("disabled");
+    } catch (e) {
+      valid = false;
+      $("model-error").hidden = false;
+      $("model-error").textContent =
+        `${e instanceof Error ? translateModelError(e.message, lang) : t("Invalid input")}. ${t("Outputs below reflect the last valid assumptions. Correct inputs to recalculate.")}`;
+      ["run-simulation", "export-cashflows", "download-assumptions"].forEach(
+        (id) => $(id).setAttribute("disabled", ""),
+      );
+    }
+  }
+  form.addEventListener("input", (event) => {
+    markStale();
+    const target = event.target as HTMLInputElement;
+    if (target.name === "construction_years") {
+      const n = Number(target.value);
+      if (Number.isInteger(n) && n >= 1 && n <= 40)
+        (
+          form.elements.namedItem("construction_draws") as HTMLInputElement
+        ).value = Array(n).fill(1).join(", ");
+    }
+    clearTimeout(timer);
+    timer = setTimeout(update, 180);
+  });
+  form.addEventListener("submit", (e) => e.preventDefault());
+  $("reset-assumptions").addEventListener("click", () => {
+    clearTimeout(timer);
+    form.reset();
+    (form.elements.namedItem("construction_draws") as HTMLInputElement).value =
+      defaults.construction_draws.join(", ");
+    markStale();
+    update();
+  });
+  $("download-assumptions").addEventListener("click", () => {
+    if (valid)
+      download(
+        "real-estate-assumptions.json",
+        JSON.stringify(
+          {
+            description: t(
+              "Illustrative Seoul office development; KRW and decimal rates",
+            ),
+            assumptions: p,
+            benchmarks: m,
+            data_mode: mode,
+          },
+          null,
+          2,
+        ),
+        "application/json",
+      );
+  });
+  $("export-cashflows").addEventListener("click", () => {
+    if (!valid) return;
+    const keys = Object.keys(r.rows[0]) as (keyof (typeof r.rows)[number])[];
+    download(
+      "real-estate-cashflows.csv",
+      [
+        keys.join(","),
+        ...r.rows.map((row) => keys.map((k) => row[k] ?? "").join(",")),
+      ].join("\r\n"),
+      "text/csv",
+    );
+  });
+  $("export-simulation").addEventListener("click", () => {
+    if (simulationFresh && simulation)
+      download(
+        "real-estate-simulation.json",
+        JSON.stringify(
+          {
+            assumptions: p,
+            benchmarks: m,
+            data_mode: mode,
+            loss_definition: t(
+              "max(actual invested equity - equity distributions, 0), KRW",
+            ),
+            simulation,
+          },
+          null,
+          2,
+        ),
+        "application/json",
+      );
+  });
+  $("run-simulation").addEventListener("click", async () => {
+    clearTimeout(timer);
+    update();
+    if (!valid) return;
+    const thisRevision = revision,
+      button = $<HTMLButtonElement>("run-simulation"),
+      progress = $<HTMLProgressElement>("simulation-progress");
+    button.disabled = true;
+    button.textContent = t("Simulating…");
+    progress.hidden = false;
+    progress.max = p.iterations;
+    progress.value = 0;
+    try {
+      const result = await simulate(
+        structuredClone(p),
+        m,
+        history,
+        (n) => {
+          progress.value = n;
+          $("simulation-status").textContent = ko
+            ? `시뮬레이션 실행 중: ${n.toLocaleString(locale)} / ${p.iterations.toLocaleString(locale)}회…`
+            : `Running ${n.toLocaleString()} / ${p.iterations.toLocaleString()} simulations…`;
+        },
+        () => revision !== thisRevision,
+      );
+      if (revision === thisRevision) renderSimulation(result);
+    } catch (e) {
+      $("simulation-status").textContent =
+        e instanceof Error
+          ? translateModelError(e.message, lang)
+          : t("Simulation failed");
+    } finally {
+      button.disabled = !valid;
+      button.textContent = t("Run simulation");
+      progress.hidden = true;
+    }
+  });
+  $<HTMLFormElement>("scenario-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const f = $<HTMLFormElement>("scenario-form");
+    if (!f.reportValidity()) return;
+    try {
+      const d = new FormData(f),
+        get = (k: string) => Number(d.get(k)),
+        s = {
+          name: String(d.get("name") || t("Custom case")),
+          treasury: get("treasury") / 100,
+          cd: get("cd") / 100,
+          vacancy: get("vacancy") / 100,
+          growth: get("growth") / 100,
+          overrun: get("overrun") / 100,
+          delay: get("delay"),
+          expansion: get("expansion") / 100,
+        };
+      if (!valid)
+        throw Error(t("Correct project assumptions before adding scenarios"));
+      scenario(
+        p,
+        m,
+        s.name,
+        s.treasury,
+        s.cd,
+        s.vacancy,
+        s.growth,
+        s.overrun,
+        s.delay,
+        s.expansion,
+      );
+      custom.push(s);
+      renderScenarios();
+      $("scenario-error").textContent = "";
+    } catch (e) {
+      $("scenario-error").textContent =
+        e instanceof Error
+          ? translateModelError(e.message, lang)
+          : t("Invalid scenario");
+    }
+  });
+  $("clear-scenarios").addEventListener("click", () => {
+    custom = [];
+    if (valid) renderScenarios();
+  });
+  try {
+    const response = await fetch(root.dataset.bundle!);
+    if (!response.ok) throw Error(t("Validated data could not be loaded"));
+    const bundle = await response.json();
+    m = bundle.macroeconomic_data.latest;
+    history = bundle.macroeconomic_data.history;
+    mode = bundle.macroeconomic_data.mode;
+    const md = bundle.metadata,
+      observation = bundle.macroeconomic_data.observation_date,
+      monthsOld = (Date.now() - Date.parse(observation)) / 86400000;
+    $("data-status").textContent =
+      `${mode === "demo" ? t("SYNTHETIC DEMO — not Bank of Korea observations") : mode === "last-successful" || !md.last_attempt_ok ? t("LAST SUCCESSFUL ECOS DATA — latest retrieval failed") : t("LIVE ECOS SNAPSHOT — retrieved by the data pipeline")} · ${mode === "demo" ? t("Synthetic history ends") : t("Latest observation month")}: ${observation.slice(0, 7)} · ${t("Last successful pipeline update")}: ${new Date(md.pipeline_updated).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC${!md.last_attempt_ok ? t(" · Latest refresh failed; saved data preserved.") : ""}${mode !== "demo" && monthsOld > 65 ? t(" · Economic data are stale (>65 days).") : ""}`;
+    kpis("macro-kpis", [
+      [
+        t("Bank of Korea base rate"),
+        pct(m.base),
+        mode === "demo" ? t("Synthetic") : t("Monthly ECOS series"),
+      ],
+      [
+        t("Treasury yield · 3-year"),
+        pct(m.treasury),
+        mode === "demo" ? t("Synthetic") : t("Monthly mean of daily yields"),
+      ],
+      [
+        t("CD rate · 91-day"),
+        pct(m.cd),
+        mode === "demo" ? t("Synthetic") : t("Monthly mean of daily rates"),
+      ],
+      [
+        t("Observation month"),
+        observation.slice(0, 7),
+        ko
+          ? `정렬된 월별 관측값 ${history.length}개`
+          : `${history.length} aligned monthly observations`,
+      ],
+      [
+        t("Corporate yield · AA−, 3-year"),
+        pct(m.corporate),
+        mode === "demo" ? t("Synthetic") : t("Monthly mean of daily yields"),
+      ],
+      [
+        t("AA− corporate credit spread"),
+        m.corporate === undefined
+          ? t("N/A")
+          : `${number((m.corporate - m.treasury) * 100)} ${ko ? "%p" : "pp"}`,
+        t("Corporate minus Treasury · same tenor"),
+      ],
+    ]);
+    chart(
+      "macro-chart",
+      t("Interest rate history"),
+      history.map((_, i) => i),
+      [
+        { name: t("Policy rate"), values: history.map((v) => v.base) },
+        {
+          name: t("Treasury · 3-year"),
+          values: history.map((v) => v.treasury),
+        },
+        { name: t("CD · 91-day"), values: history.map((v) => v.cd) },
+        ...(history.every((v) => v.corporate !== undefined)
+          ? [
+              {
+                name: t("Corporate · AA−, 3-year"),
+                values: history.map((v) => v.corporate!),
+              },
+            ]
+          : []),
+      ],
+      (i) => history[i].date.slice(0, 7),
+      pct,
+    );
+    chart(
+      "spread-chart",
+      t("Macro spreads · percentage points"),
+      history.map((_, i) => i),
+      [
+        {
+          name: t("Treasury minus policy"),
+          values: history.map((v) => (v.treasury - v.base) * 100),
+        },
+        {
+          name: t("CD minus Treasury"),
+          values: history.map((v) => (v.cd - v.treasury) * 100),
+        },
+      ],
+      (i) => history[i].date.slice(0, 7),
+      (v) => `${number(v)} ${ko ? "%p" : "pp"}`,
+    );
+    $("macro-detail").textContent = t(bundle.macroeconomic_data.alignment);
+    render();
+    if (
+      bundle.simulation_results &&
+      JSON.stringify(bundle.assumptions) === JSON.stringify(p)
+    )
+      renderSimulation(bundle.simulation_results);
+    else markStale();
+  } catch (e) {
+    valid = false;
+    $("data-status").textContent = t(
+      "Validated data unavailable. Refresh the page or regenerate the demo outputs.",
+    );
+    $("model-error").hidden = false;
+    $("model-error").textContent =
+      e instanceof Error
+        ? translateModelError(e.message, lang)
+        : t("Unable to initialise the model");
+    $("run-simulation").setAttribute("disabled", "");
+  }
+}

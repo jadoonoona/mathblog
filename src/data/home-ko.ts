@@ -7,6 +7,7 @@ export const INTEREST_AREAS_KO: InterestArea[] = [
 ];
 
 export const FEATURED_PROJECTS_KO: FeaturedProject[] = [
+    { number: '11', title: '한국 부동산 금융 · 위험 분석', description: 'ECOS 금리와 서울 오피스 개발 가정을 연결해 가치평가, 현금흐름, 몬테카를로 위험, 금융구조와 잔여토지가치를 분석합니다. 한국어·영어 대시보드를 제공합니다.', tags: ['부동산 금융', 'Python', 'ECOS', '위험 분석'], link: 'ko/projects/real-estate-finance/', linkLabel: '금융·위험 분석 열기', category: 'finance', subcategory: 'financial-modelling-for-real-estate', status: '인터랙티브 · 합성 데모 / ECOS 모드 구분' },
     { number: '10', title: '두 개의 리츠, 하나의 최적 비중: 부동산 포트폴리오 실험실', description: '오피스·물류 리츠의 비중을 움직여 최대 샤프·최소 위험 배분을 찾고 금리·상관 변화에 따른 민감도를 비교합니다.', tags: ['부동산 금융', '포트폴리오', '인터랙티브'], link: 'projects/property-portfolio/', linkLabel: '포트폴리오 실험하기', category: 'finance', subcategory: 'financial-modelling-for-real-estate', status: '브라우저 시뮬레이션 · 실험용 가정' },
     { number: '09', title: '상장 리츠 위험 수익 분석 대시보드', description: '종목을 선택하고 미리 계산한 분석 결과로 리츠 재무비율·FFO 근사·주가 위험과 수익을 살펴봅니다.', tags: ['금융', 'DART', '재무제표'], link: 'projects/dart-financials/', linkLabel: '재무자료 보기', category: 'finance', subcategory: 'financial-modelling-for-real-estate', status: '분석 결과 · 최근 2년' },
     { number: '08', title: '한국과 미국의 신용 금리 변화로 읽는 한국 부동산 경기', description: 'BIS·FRED의 실제 비교 그래프와 강의 노트를 바탕으로 대출 부담, 소득 전망, 부동산 거래심리를 해설합니다.', tags: ['부동산', '거시경제', 'BIS', 'FRED'], link: 'projects/korea-us-macro-housing/', linkLabel: '과제 해설 읽기', category: 'finance', subcategory: 'research-and-analysis', status: '원자료와 그래프 · 2026년 12월 2일' },

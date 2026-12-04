@@ -8,12 +8,11 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '0 21 * * *' # Daily, 06:00 KST
+    - cron: '25 22 * * *' # ECOS refresh, daily 07:25 KST
 
-# Allow this job to clone the repo and create a page deployment
+# Builds need read access; deployment permissions are scoped to the deploy job.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: github-pages
@@ -29,6 +28,37 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Restore last validated real estate outputs
+        uses: actions/cache/restore@v4
+        with:
+          path: public/data/real-estate-finance
+          key: real-estate-outputs-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: real-estate-outputs-v1-
+      - name: Install real estate analysis dependencies
+        run: python -m pip install -r projects/real-estate-finance/requirements.txt
+      - name: Refresh ECOS and real estate analytics
+        if: github.event_name != 'push'
+        id: real-estate-refresh
+        continue-on-error: true # Preserve and deploy validated saved data on API failure.
+        timeout-minutes: 15
+        working-directory: projects/real-estate-finance
+        env:
+          BOK_ECOS_API_KEY: ${{ secrets.BOK_ECOS_API_KEY }}
+        run: python -m src.run
+      - name: Validate real estate financial model and public artifacts
+        run: python -m pytest projects/real-estate-finance/tests -q
+      - name: Save validated real estate outputs
+        if: github.event_name != 'push'
+        uses: actions/cache/save@v4
+        with:
+          path: public/data/real-estate-finance
+          key: real-estate-outputs-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Set up Node for shared model validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify browser and Python model consistency
+        run: node --test tests/real-estate-finance.test.ts
       - name: Restore previous REIT snapshots
         uses: actions/cache/restore@v4
         with:
@@ -63,6 +93,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

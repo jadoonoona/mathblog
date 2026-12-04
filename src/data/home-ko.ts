@@ -3,7 +3,7 @@ import type { FeaturedProject, InterestArea } from './home';
 export const INTEREST_AREAS_KO: InterestArea[] = [
     { number: '01', title: '응용수학과 통계 & 컴퓨터공학', description: '', introduction: '현재 공부하고 있는 분야의 지식과 개념을 정리하고, 배움의 과정에서 얻은 인사이트를 기록하는 공간입니다.', topics: ['선형대수', '확률', '회귀분석'], link: 'ko/projects/mathematics/', projectCategory: 'mathematics', linkLabel: '프로젝트 보기' },
     { number: '02', title: '금융', description: '금융과 관련된 다양한 주제를 다룹니다.', introduction: '금융시장, 투자, 리스크 관리 및 부동산 금융에 대한 관심을 바탕으로, 데이터를 활용한 분석과 금융 모델링 프로젝트를 공유하는 공간입니다. 이론적 지식을 실제 금융시장에 적용하며 다양한 인사이트를 탐구합니다.', topics: ['주식', '부동산', '거시경제'], link: 'ko/projects/finance/', projectCategory: 'finance', linkLabel: '프로젝트 보기' },
-    { number: '03', title: '앱/웹 개발', description: '평소 필요로 하던 것들을 앱으로 만들고 있습니다.', introduction: '일상 속 아이디어를 실제 서비스로 구현하는 것을 즐기며, 취미로 앱과 웹 서비스를 개발하고 있습니다. 직접 개발한 여행 플래너 앱 Our Trip Plan을 비롯해 다양한 개발 프로젝트와 그 과정을 소개합니다.', topics: ['모바일 앱 개발', 'React Native', 'Supabase'], link: 'ko/projects/app-web/', projectCategory: 'app-web', linkLabel: '프로젝트 보기' },
+    { number: '03', title: '앱/웹 개발', description: '평소 필요로 하던 것들을 앱으로 구현하고 있습니다.', introduction: '일상 속 아이디어를 실제 앱으로 구현하고 있습니다. 직접 개발한 여행 플래너 앱 Our Trip Plan을 소개합니다.', topics: ['모바일 앱 개발', 'React Native', 'Supabase'], link: 'ko/projects/app-web/', projectCategory: 'app-web', linkLabel: '프로젝트 보기' },
 ];
 
 export const FEATURED_PROJECTS_KO: FeaturedProject[] = [

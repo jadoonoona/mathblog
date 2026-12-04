@@ -200,7 +200,8 @@ MIT — [LICENSE](LICENSE) 참고. 원본 템플릿 제작: [whydevils](https://
 
 The post loads precomputed JSON from `public/data/reits/`; no analysis API or Python
 hosting is needed. GitHub Actions attempts a refresh daily at 21:00 UTC (06:00 KST)
-and on main-branch deployments. Set the repository Actions **secret** `DART_API_KEY`.
+on scheduled or manual deployments. Ordinary main-branch pushes reuse saved snapshots
+so text changes can deploy without waiting for external data collection. Set the repository Actions **secret** `DART_API_KEY`.
 The key is available only to the collection step and never goes into the website.
 
 Supported stocks are configured in `src/data/reit-stocks.json` (initially SK리츠

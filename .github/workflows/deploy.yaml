@@ -36,15 +36,18 @@ jobs:
           key: reit-snapshots-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: reit-snapshots-v1-
       - name: Install collection dependencies
+        if: github.event_name != 'push'
         run: python -m pip install -r scripts/requirements-reits.txt
       - name: Test REIT calculations and snapshot updates
         run: python -m unittest discover -s scripts -p 'test_*reit*.py'
       - name: Update REIT snapshots
+        if: github.event_name != 'push'
         timeout-minutes: 20
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
         run: python scripts/update_reits.py
       - name: Save REIT snapshots for the next deployment
+        if: github.event_name != 'push'
         uses: actions/cache/save@v4
         with:
           path: public/data/reits

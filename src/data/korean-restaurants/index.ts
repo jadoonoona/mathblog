@@ -44,7 +44,7 @@ export const restaurants: Restaurant[] = [
                 menus: ['Gom Tang', 'Beef Bibimbap'],
                 // Optional: Gom Tang, Bibimbap
                 // price: { amount: 25, currency: 'EUR' },
-                review: 'This restaurant is not the usual Korean restaurant you'd find outside of Korea. I would definitely say that it is the best Korean restaurant in Paris!',
+                review: "This restaurant is not the usual Korean restaurant you'd find outside of Korea. I would definitely say that it is the best Korean restaurant in Paris!",
             },
         ],
         summary: 'First time when I felt the food was underpriced.',

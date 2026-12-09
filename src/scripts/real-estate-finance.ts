@@ -1143,11 +1143,7 @@ async function initialise(root: HTMLElement) {
     m = bundle.macroeconomic_data.latest;
     history = bundle.macroeconomic_data.history;
     mode = bundle.macroeconomic_data.mode;
-    const md = bundle.metadata,
-      observation = bundle.macroeconomic_data.observation_date,
-      monthsOld = (Date.now() - Date.parse(observation)) / 86400000;
-    $("data-status").textContent =
-      `${mode === "demo" ? t("SYNTHETIC DEMO — not Bank of Korea observations") : mode === "last-successful" || !md.last_attempt_ok ? t("LAST SUCCESSFUL ECOS DATA — latest retrieval failed") : t("LIVE ECOS SNAPSHOT — retrieved by the data pipeline")} · ${mode === "demo" ? t("Synthetic history ends") : t("Latest observation month")}: ${observation.slice(0, 7)} · ${t("Last successful pipeline update")}: ${new Date(md.pipeline_updated).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC${!md.last_attempt_ok ? t(" · Latest refresh failed; saved data preserved.") : ""}${mode !== "demo" && monthsOld > 65 ? t(" · Economic data are stale (>65 days).") : ""}`;
+    const observation = bundle.macroeconomic_data.observation_date;
     kpis("macro-kpis", [
       [
         t("Bank of Korea base rate"),
@@ -1234,9 +1230,6 @@ async function initialise(root: HTMLElement) {
     else markStale();
   } catch (e) {
     valid = false;
-    $("data-status").textContent = t(
-      "Validated data unavailable. Refresh the page or regenerate the demo outputs.",
-    );
     $("model-error").hidden = false;
     $("model-error").textContent =
       e instanceof Error

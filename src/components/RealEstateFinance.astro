@@ -15,7 +15,6 @@ const sections=[['overview','Overview'],['macro','Macro environment'],['assumpti
   <h1>{t("Korea Real Estate Finance")}<br /><span>{t("& Risk Analytics")}</span></h1>
   <p class="re-subtitle">{t("Macroeconomic-driven property valuation, development feasibility and investment risk simulation.")}</p>
   <p>{t("An automated modelling framework connecting Bank of Korea ECOS benchmarks with property valuation, development cash flows, debt and equity financing, and quantitative risk analysis.")}</p>
-  <div class="re-status" id="data-status" role="status">{t("Loading validated model data…")}</div>
  </header>
  <nav class="re-nav" aria-label={t("Analytics sections")}>{sections.map(([id,title])=><a href={`#${id}`}>{t(title)}</a>)}</nav>
  <noscript><p class="re-notice">{t("Enable JavaScript to edit assumptions and run financial models. Validated research outputs remain available in")}<a href={`${base}data/real-estate-finance/cashflows.csv`}>{t("the cash flow CSV")}</a>.</p></noscript>

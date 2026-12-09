@@ -11,6 +11,8 @@ import {
   scenarios,
   irr,
   bootstrapPairs,
+  empiricalTail,
+  summariseSimulation,
   type Assumptions,
 } from "../src/lib/real-estate-finance.ts";
 const fixture = JSON.parse(
@@ -61,6 +63,24 @@ test("browser and Python simulation reproduce the same paired bootstrap, full ca
   assert.deepEqual(s, again);
   for (const v of Object.values(s.probabilities)) assert.ok(v >= 0 && v <= 1);
   assert.ok(s.es95 >= s.var95);
+});
+test("fractional tail weights and undefined IRR preserve downside risk", () => {
+  equal(empiricalTail([...Array(19).fill(0), 10, 100], 95), {
+    valueAtRisk: 10,
+    expectedShortfall: 100.5 / 1.05,
+  });
+  const result = summariseSimulation(
+    fixture.simulation.samples.slice(0, 2).map((sample: object) => ({
+      ...sample,
+      equity_irr: null,
+      target_npv: -1,
+    })) as Parameters<typeof summariseSimulation>[0],
+    defaults,
+  );
+  assert.equal(result.valid_irr, 0);
+  assert.equal(result.undefined_irr, 2);
+  assert.equal(result.below_target_given_valid, null);
+  assert.equal(result.probabilities.negative_target_npv, 1);
 });
 test("invalid financial inputs are rejected and valid extremes do not produce NaN or Infinity", () => {
   for (const inputs of [

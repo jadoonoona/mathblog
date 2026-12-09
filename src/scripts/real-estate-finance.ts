@@ -830,10 +830,13 @@ async function initialise(root: HTMLElement) {
       [t("Nominal capital loss"), pct(prob.nominal_loss)],
       [t("Negative equity NPV"), pct(prob.negative_npv)],
       [
-        t("IRR below target"),
+        t("IRR below target (all simulations)"),
         pct(prob.below_target),
         t("Undefined IRRs disclosed separately"),
       ],
+      [t("Valid IRRs"), s.valid_irr.toLocaleString(locale)],
+      [t("IRR below target (valid IRRs)"), pct(s.below_target_given_valid)],
+      [t("Negative NPV at target IRR"), pct(prob.negative_target_npv)],
       [t("DSCR below 1.0x"), pct(prob.dscr_1)],
       [t("DSCR below 1.25x"), pct(prob.dscr_125)],
       [
@@ -850,8 +853,13 @@ async function initialise(root: HTMLElement) {
       [
         t("Nominal loss ES95"),
         bn(s.es95),
-        t("Mean of worst 5% nominal losses · KRW bn"),
       ],
+      [t("Nominal loss VaR99"), bn(s.var99)],
+      [t("Nominal loss ES99"), bn(s.es99)],
+      [t("Signed economic loss VaR95"), bn(s.economic_var95)],
+      [t("Signed economic loss ES95"), bn(s.economic_es95)],
+      [t("Signed economic loss VaR99"), bn(s.economic_var99)],
+      [t("Signed economic loss ES99"), bn(s.economic_es99)],
     ]);
     const irrs = s.samples
       .flatMap((v) => (v.equity_irr === null ? [] : [v.equity_irr]))
@@ -1223,7 +1231,7 @@ async function initialise(root: HTMLElement) {
     $("macro-detail").textContent = t(bundle.macroeconomic_data.alignment);
     render();
     if (
-      bundle.simulation_results &&
+      typeof bundle.simulation_results?.valid_irr === "number" &&
       JSON.stringify(bundle.assumptions) === JSON.stringify(p)
     )
       renderSimulation(bundle.simulation_results);

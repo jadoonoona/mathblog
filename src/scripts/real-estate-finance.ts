@@ -24,6 +24,7 @@ if (root) initialise(root);
 async function initialise(root: HTMLElement) {
   const lang: FinanceLanguage = root.dataset.lang === "ko" ? "ko" : "en";
   const ko = lang === "ko";
+  let refreshApiComparison = () => {};
   const t = createTranslator(lang);
   const locale = ko ? "ko-KR" : "en-GB";
   const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
@@ -289,6 +290,7 @@ async function initialise(root: HTMLElement) {
   function render() {
     r = model(p, m);
     valid = true;
+    refreshApiComparison();
     kpis("overview-kpis", [
       [
         t("Property value"),
@@ -1144,6 +1146,183 @@ async function initialise(root: HTMLElement) {
     custom = [];
     if (valid) renderScenarios();
   });
+
+  const apiText = (en: string, kr: string) => ko ? kr : en;
+  function showApiStatus(bundle: any, workflow: any) {
+    const macro = bundle?.macroeconomic_data;
+    const meta = bundle?.metadata;
+    const attempt = meta?.api_attempt;
+    const status = (value?: string) => {
+      if (value === "successful" || value === "success") return apiText("Successful", "성공");
+      if (value === "failed" || value === "failure") return apiText("Failed", "실패");
+      if (value === "skipped") return apiText("Skipped", "건너뜀");
+      return apiText("Not yet verified", "아직 검증되지 않음");
+    };
+    const modeLabel = macro?.mode === "demo" ? apiText("Synthetic demo", "합성 데모")
+      : macro?.mode === "last-successful" ? apiText("Cached ECOS", "저장된 ECOS")
+        : macro?.mode === "live" ? apiText("Live ECOS snapshot", "실제 ECOS 스냅샷")
+          : apiText("Unavailable", "사용 불가");
+    const count = (value?: number) => value?.toLocaleString(locale) ?? t("N/A");
+    const stamp = (value?: string) => value ? value.replace("T", " ").slice(0, 16) + " UTC" : t("N/A");
+    const digest = (value?: string) => value?.slice(0, 12) ?? t("N/A");
+    const cells = [...root.querySelectorAll<HTMLElement>("[data-api-series]")];
+    const stale = macro?.mode !== "demo" && macro?.observation_date && Date.now() - Date.parse(macro.observation_date) > 65 * 86400000;
+    kpis("api-status", [
+      [apiText("Data mode", "데이터 모드"), modeLabel, stale ? apiText("Stale observation", "오래된 관측치") : undefined],
+      [apiText("Configured / collected ECOS indicators", "설정 / 수집된 ECOS 지표"), count(cells.length) + " / " + count(Object.keys(macro?.series_metadata ?? {}).length)],
+      [apiText("Aligned months / coverage", "공통 관측월 수 / 관측 범위"), count(macro?.history?.length), macro?.history?.length ? macro.history[0].date + " → " + macro.observation_date : undefined],
+      [apiText("Latest ECOS attempt", "최근 ECOS 수집 시도"), status(attempt?.status ?? (meta?.last_attempt_ok === false ? "failed" : undefined)), stamp(attempt?.started_at ?? meta?.last_attempt)],
+      [apiText("Last successful actual collection", "마지막 실제 데이터 수집 성공"), stamp(meta?.last_live_collection)],
+      [apiText("Last saved calculation", "마지막 저장 모델 계산"), stamp(meta?.pipeline_updated)],
+      [apiText("Requests / retries", "요청 / 재시도"), count(attempt?.requests) + " / " + count(attempt?.retries), attempt?.duration_seconds == null ? undefined : number(attempt.duration_seconds) + " s"],
+      [apiText("Missing aligned months", "공통 관측월 결측"), count(macro?.collection?.missing_months)],
+      [apiText("Scenarios / Monte Carlo runs", "시나리오 / 몬테카를로 실행 수"), count(meta?.scenarios_completed ?? bundle?.scenario_results?.length) + " / " + count(meta?.simulation_count ?? bundle?.simulation_results?.iterations)],
+      [apiText("Dataset / assumptions hash", "데이터셋 / 가정 해시"), digest(meta?.dataset_id) + " / " + digest(meta?.assumptions_id)],
+      [apiText("Model implementation hash", "금융모델 구현 해시"), digest(meta?.model_version)],
+      [apiText("Sources & Uses check", "조달 및 사용 자금 검증"), status(meta?.model_validation === "sources_and_uses_reconciled" ? "successful" : undefined)],
+    ]);
+    table("api-stages", apiText("Saved analysis and build workflow stages", "저장 분석 및 빌드 워크플로 단계"), [apiText("Stage", "단계"), apiText("Result", "결과")], [
+      [apiText("ECOS extraction, transformation and validation", "ECOS 추출·변환·검증"), status(attempt?.status)],
+      [apiText("Saved model calculation and simulation", "저장된 금융 계산 및 시뮬레이션"), status(bundle?.base_case && bundle?.simulation_results ? "successful" : undefined)],
+      [apiText("ECOS refresh in this build", "이 빌드의 ECOS 갱신"), status(workflow?.refresh_outcome)],
+      [apiText("Python and browser tests", "Python 및 브라우저 테스트"), status(workflow?.python_test_outcome) + " / " + status(workflow?.browser_test_outcome)],
+      [apiText("Website build and publication", "사이트 빌드 및 배포"), apiText("See GitHub Actions run", "GitHub Actions 실행 기록 참조")],
+    ]);
+    const run = $<HTMLAnchorElement>("api-workflow-run");
+    if (/^[0-9]+$/.test(workflow?.github_run_id ?? "")) {
+      run.href = "https://github.com/jadoonoona/mathblog/actions/runs/" + workflow.github_run_id;
+      run.hidden = false;
+    }
+    cells.forEach(cell => {
+      const series = macro?.series_metadata?.[cell.dataset.apiSeries!];
+      cell.textContent = series?.latest_observation ? [series.first_observation, series.latest_observation].filter(Boolean).join(" → ")
+        : macro?.mode === "demo" ? apiText("Synthetic series", "합성 지표") : t("N/A");
+    });
+  }
+
+  function initialiseApiComparison(prior?: {dataset_id: string; observation_date: string; latest: Macro; history?: Observation[]}) {
+    const month = $<HTMLSelectElement>("api-month");
+    const form = $<HTMLFormElement>("api-compare-form");
+    const riskButton = $<HTMLButtonElement>("api-compare-risk");
+    const riskOutput = $("api-risk-comparison");
+    let comparisonRevision = 0;
+    let compareRisk: (() => Promise<void>) | undefined;
+    if (!history.length) return;
+    month.replaceChildren(...history.map((entry, i) => new Option(entry.date.slice(0, 7), String(i))).reverse());
+    if (prior) {
+      month.prepend(new Option(apiText("Previous ECOS snapshot", "이전 ECOS 스냅샷")
+        + " · " + prior.observation_date.slice(0, 7) + " · " + prior.dataset_id.slice(0, 8), "snapshot"));
+    }
+    month.value = prior ? "snapshot" : String(Math.max(0, history.length - 2));
+    month.disabled = false;
+    const rate = (key: string, fallback: number) => {
+      const input = $<HTMLInputElement>("api-" + key);
+      if (input.validity.badInput) throw new Error(t("Invalid numerical input"));
+      return input.value === "" ? fallback : input.valueAsNumber / 100;
+    };
+    const modeName = () => mode === "demo" ? apiText("Synthetic demo", "합성 데모") : apiText("ECOS observation", "ECOS 관측");
+    const renderComparison = () => {
+      const revision = ++comparisonRevision;
+      compareRisk = undefined;
+      riskOutput.replaceChildren();
+      riskButton.disabled = true;
+      const note = $("api-comparison-note");
+      const display = $("api-comparison");
+      try {
+        const snapshot = month.value === "snapshot" ? prior : undefined;
+        const previous = snapshot
+          ? {...snapshot.latest, date: snapshot.observation_date}
+          : history[Number(month.value)];
+        const alternative = {...previous, treasury: rate("treasury", previous.treasury), cd: rate("cd", previous.cd)};
+        const alternativeP = {...p, property_premium: rate("premium", p.property_premium), senior_spread: rate("margin", p.senior_spread)};
+        const current = model(p, m);
+        const compared = model(alternativeP, alternative);
+        const overridden = [...form.querySelectorAll("input")].some(input => input.value !== "");
+        const bp = (value: number) => number(value * 10000) + " bp";
+        const amount = (value: number) => bn(value) + " " + t("KRW bn");
+        const row = (name: string, a: number | null, b: number | null, format: (x: number) => string,
+                     delta: (x: number) => string, relative = false) => [
+          name, a === null ? t("N/A") : format(a), b === null ? t("N/A") : format(b),
+          a === null || b === null ? t("N/A") : delta(b - a),
+          relative && a && b !== null ? pct((b - a) / Math.abs(a)) : "—",
+        ];
+        table("api-comparison", apiText("Same project, different reference rates", "동일 사업의 기준 금리 비교"), [
+          apiText("Metric", "지표"), apiText("Latest saved month", "최신 관측월") + " " + history.at(-1)!.date.slice(0, 7),
+          overridden ? apiText("Hypothetical overrides", "가상 금리 가정") : (snapshot ? apiText("Previous ECOS snapshot", "이전 ECOS 스냅샷") : modeName()) + " " + previous.date.slice(0, 7),
+          apiText("Difference", "차이"), apiText("Relative change", "상대 변화"),
+        ], [
+          row(t("Treasury yield · 3-year"), m.treasury, alternative.treasury, pct, bp),
+          row(t("CD rate · 91-day"), m.cd, alternative.cd, pct, bp),
+          row(t("Going-in cap rate"), current.going_cap, compared.going_cap, pct, bp),
+          row(t("Senior borrowing rate"), current.senior_rate, compared.senior_rate, pct, bp),
+          row(apiText("Direct-cap property value", "직접환원 부동산 가치"), current.property_value, compared.property_value, amount, amount, true),
+          row(t("Construction interest"), current.construction_interest, compared.construction_interest, amount, amount, true),
+          row(t("Project NPV"), current.project_npv, compared.project_npv, amount, amount, true),
+          row(t("Equity NPV"), current.equity_npv, compared.equity_npv, amount, amount, true),
+          row(t("Equity IRR"), current.equity_irr, compared.equity_irr, pct, bp),
+          row(t("LTV"), current.ltv, compared.ltv, pct, bp),
+          row(t("Minimum DSCR"), current.min_dscr, compared.min_dscr, times, times),
+          row(apiText("Maximum feasible land price", "최대 매입 가능 토지가격"), residualLand(p, m).maximum, residualLand(alternativeP, alternative).maximum, amount, amount, true),
+        ]);
+        note.textContent = apiText("Changes versus latest month in cap rate, borrowing rate and equity NPV", "최신 관측월 대비 자본환원율·대출금리·자기자본 NPV 변화")
+          + " · " + bp(compared.going_cap - current.going_cap) + " / " + bp(compared.senior_rate - current.senior_rate)
+          + " / " + amount(compared.equity_npv - current.equity_npv);
+        compareRisk = async () => {
+          const selectedHistory = snapshot?.history ?? history.filter(entry => entry.date <= previous.date);
+          const isStale = () => revision !== comparisonRevision;
+          riskButton.disabled = true;
+          riskOutput.textContent = apiText("Comparing Monte Carlo scenarios…", "몬테카를로 시나리오 비교 중…");
+          try {
+            const results = await Promise.all([
+              simulate({...p}, m, history, undefined, isStale),
+              simulate(alternativeP, alternative, selectedHistory, undefined, isStale),
+            ]);
+            if (isStale()) return;
+            const [currentRisk, alternativeRisk] = results.map(result => result.probabilities.negative_npv);
+            table("api-risk-comparison", apiText("Probability of negative equity NPV", "자기자본 NPV가 음수인 확률"),
+              [apiText("Mode", "모드"), apiText("Latest", "최신"), apiText("Comparison", "비교"), apiText("Difference", "차이")],
+              [[overridden ? apiText("Hypothetical", "가상") : modeName(), pct(currentRisk), pct(alternativeRisk), bp(alternativeRisk - currentRisk)]]);
+          } catch (error) {
+            if (!isStale()) riskOutput.textContent = translateModelError(error instanceof Error ? error.message : String(error), lang);
+          } finally {
+            if (!isStale()) riskButton.disabled = false;
+          }
+        };
+        riskButton.disabled = false;
+      } catch (error) {
+        display.replaceChildren();
+        note.textContent = translateModelError(error instanceof Error ? error.message : String(error), lang);
+      }
+    };
+    const renderHistory = () => {
+      const results = history.map(entry => {
+        try { return model(p, entry); } catch { return null; }
+      });
+      const indexes = history.map((_, i) => i);
+      const date = (i: number) => history[i].date.slice(0, 7);
+      chart("api-history-npv", apiText("Counterfactual equity NPV · KRW bn", "가상 자기자본 NPV · 십억원") + " · " + modeName(),
+        indexes, [{name: t("Equity NPV"), values: results.map(entry => entry ? entry.equity_npv / 1e9 : null)}], date, number);
+      chart("api-history-rates", apiText("Counterfactual underwriting rates", "가상 투자심사 금리") + " · " + modeName(),
+        indexes, [{name: t("Going-in cap rate"), values: results.map(entry => entry?.going_cap ?? null)},
+          {name: t("Senior borrowing rate"), values: results.map(entry => entry?.senior_rate ?? null)}], date, pct);
+    };
+    refreshApiComparison = () => {
+      renderComparison();
+      renderHistory();
+    };
+    riskButton.addEventListener("click", () => void compareRisk?.());
+    form.addEventListener("submit", event => event.preventDefault());
+    form.addEventListener("change", renderComparison);
+    form.addEventListener("reset", () => requestAnimationFrame(() => {
+      month.value = String(history.length - 1);
+      renderComparison();
+    }));
+    refreshApiComparison();
+  }
+
+  const workflowStatus = fetch(new URL("workflow_status.json", new URL(root.dataset.bundle!, window.location.href)))
+    .then(response => response.ok ? response.json() : null)
+    .catch(() => null);
   try {
     const response = await fetch(root.dataset.bundle!);
     if (!response.ok) throw Error(t("Validated data could not be loaded"));
@@ -1151,6 +1330,8 @@ async function initialise(root: HTMLElement) {
     m = bundle.macroeconomic_data.latest;
     history = bundle.macroeconomic_data.history;
     mode = bundle.macroeconomic_data.mode;
+    showApiStatus(bundle, null);
+    void workflowStatus.then(workflow => showApiStatus(bundle, workflow));
     const observation = bundle.macroeconomic_data.observation_date;
     kpis("macro-kpis", [
       [
@@ -1230,6 +1411,7 @@ async function initialise(root: HTMLElement) {
     );
     $("macro-detail").textContent = t(bundle.macroeconomic_data.alignment);
     render();
+    initialiseApiComparison(bundle.previous_ecos_snapshot);
     if (
       typeof bundle.simulation_results?.valid_irr === "number" &&
       JSON.stringify(bundle.assumptions) === JSON.stringify(p)
@@ -1238,6 +1420,15 @@ async function initialise(root: HTMLElement) {
     else markStale();
   } catch (e) {
     valid = false;
+    if (!history.length) {
+      showApiStatus(null, null);
+      const attemptStatus = fetch(new URL("latest_attempt.json", new URL(root.dataset.bundle!, window.location.href)))
+        .then(response => response.ok ? response.json() : null)
+        .catch(() => null);
+      void Promise.all([workflowStatus, attemptStatus]).then(([workflow, attempt]) => {
+        showApiStatus({metadata: {api_attempt: attempt}}, workflow);
+      });
+    }
     $("model-error").hidden = false;
     $("model-error").textContent =
       e instanceof Error

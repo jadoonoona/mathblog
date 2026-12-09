@@ -1,4 +1,4 @@
-# Korea Real Estate Finance & Risk Analytics
+# API-Driven Real Estate Financial Modelling and Automated Investment Risk Analytics
 
 Macroeconomic-driven property valuation, development feasibility and investment risk simulation. An educational, bilingual (English/Korean), fully interactive Seoul office underwriting model within the existing Astro portfolio.
 
@@ -223,3 +223,11 @@ Public research exports include `macroeconomic_data.json`, `base_case.json`, `sc
 Hypothetical property inputs are not verified Seoul market data. Cap rates and credit spreads are illustrative. Historical dependence may not persist; rate sampling does not model a yield curve, changing regimes or time-varying financing. The subjective risk distributions are not a calibrated development-loss model. Taxes, VAT, legal/regulatory issues, tenant-specific lease timing, refinancing, lender certification, monthly liquidity, changing operating expense ratios and detailed transaction considerations are not fully captured. Capitalised construction interest assumes incremental loan approval. Interest-only operating coverage does not establish balloon repayability.
 
 Supplementary economic indicators need further validation. Authenticated retrieval of the full historical ECOS series and execution in the user's GitHub Actions environment must still be validated after configuring the secret. Static hosting and local financial analysis work without them through explicitly labelled demo mode.
+
+## API automation assignment
+
+The bilingual API sections document the ECOS request, a separately verified public sample, the indicator-to-model mapping, data provenance and workflow-stage results. The historical comparison reruns the same model for selected months under current project assumptions. Demo dates are synthetic. Saved observation dates refer to the current data vintage, so historical comparisons do not represent a backtest from contemporaneous releases.
+
+Scheduled workflow triggers are daily at 21:00 and 22:25 UTC (06:00 and 07:25 KST the following day). Manual dispatch also attempts ECOS refresh. Pushes to main publish with saved data. Workflow delays and monthly observation release schedules can differ. The dashboard records the collection attempt separately from the build that published it, and links to the Actions run for build and deployment evidence.
+
+For authenticated collection, create a private key at the official ECOS API portal. In GitHub, navigate to Settings, Secrets and variables, Actions, New repository secret, and save it under BOK_ECOS_API_KEY. From Actions, select Deploy to GitHub Pages and Run workflow on main. Check the Refresh ECOS step outcome, the displayed mode, timestamp and dataset hash. A green deploy job alone is insufficient evidence of a successful refresh. Processed monthly rates are available in economic_history.csv and in the dashboard bundle. The bundle records the exact history, assumptions and model source fingerprints, random seed and workflow run ID.

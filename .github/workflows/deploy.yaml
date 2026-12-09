@@ -34,6 +34,16 @@ jobs:
           path: public/data/real-estate-finance
           key: real-estate-outputs-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: real-estate-outputs-v1-
+      - name: Prefer the checked-in demo over an older demo cache
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          directory = "public/data/real-estate-finance"
+          bundle = json.loads(Path(directory, "dashboard_data.json").read_text(encoding="utf-8"))
+          if bundle["macroeconomic_data"]["mode"] == "demo":
+              subprocess.run(["git", "restore", "--source=HEAD", "--worktree", "--", directory], check=True)
+          PY
       - name: Install real estate analysis dependencies
         run: python -m pip install -r projects/real-estate-finance/requirements.txt
       - name: Refresh ECOS and real estate analytics
@@ -46,6 +56,7 @@ jobs:
           BOK_ECOS_API_KEY: ${{ secrets.BOK_ECOS_API_KEY }}
         run: python -m src.run
       - name: Validate real estate financial model and public artifacts
+        id: real-estate-python-tests
         run: python -m pytest projects/real-estate-finance/tests -q
       - name: Save validated real estate outputs
         if: github.event_name != 'push'
@@ -58,7 +69,25 @@ jobs:
         with:
           node-version: 24
       - name: Verify browser and Python model consistency
-        run: node --test tests/real-estate-finance.test.ts
+        id: real-estate-browser-tests
+        run: node --test tests/real-estate-finance.test.ts tests/real-estate-i18n.test.ts
+      - name: Record real estate workflow outcomes for the dashboard
+        env:
+          REFRESH_OUTCOME: ${{ steps.real-estate-refresh.outcome }}
+          PYTHON_TEST_OUTCOME: ${{ steps.real-estate-python-tests.outcome }}
+          BROWSER_TEST_OUTCOME: ${{ steps.real-estate-browser-tests.outcome }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          status = {name.lower(): os.environ[name] for name in (
+              "GITHUB_RUN_ID", "GITHUB_EVENT_NAME", "REFRESH_OUTCOME",
+              "PYTHON_TEST_OUTCOME", "BROWSER_TEST_OUTCOME",
+          )}
+          Path("public/data/real-estate-finance/workflow_status.json").write_text(
+              json.dumps(status, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
       - name: Restore previous REIT snapshots
         uses: actions/cache/restore@v4
         with:

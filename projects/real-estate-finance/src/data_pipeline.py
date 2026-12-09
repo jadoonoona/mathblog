@@ -2,6 +2,7 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 import math
+from time import perf_counter
 from typing import Any
 import numpy as np
 import pandas as pd
@@ -36,6 +37,7 @@ def normalise(rows: list[dict[str, Any]], cycle: str) -> pd.Series:
 
 
 def fetch(as_of: str | None = None) -> dict[str, Any]:
+    started = perf_counter()
     client = EcosClient()
     today = pd.Timestamp(as_of or datetime.now(timezone.utc).date())
     end = today.replace(day=1) - pd.Timedelta(days=1)
@@ -49,17 +51,29 @@ def fetch(as_of: str | None = None) -> dict[str, Any]:
         if any(r.get("ITEM_CODE1") != spec["item"] or r.get("STAT_CODE") != spec["table"] for r in rows):
             raise EcosError("ECOS returned observations from an unexpected series")
         s = normalise(rows, cycle)
-        if len(s.dropna()) < 120:
+        s = s.dropna()
+        if s.empty or s.index[0] < start or s.index[-1] > end:
+            raise EcosError("ECOS observations fall outside the requested period")
+        if len(s) < 120:
             raise EcosError("Less than ten years of valid monthly ECOS data")
-        series[spec["id"]], metadata[spec["id"]] = s, meta | {"latest_observation": s.dropna().index[-1].strftime("%Y-%m-%d")}
+        series[spec["id"]] = s
+        metadata[spec["id"]] = meta | {
+            "first_observation": s.index[0].strftime("%Y-%m-%d"),
+            "latest_observation": s.index[-1].strftime("%Y-%m-%d"),
+            "observations": len(s),
+        }
     aligned = pd.DataFrame(series).dropna()
     if len(aligned) < 120:
         raise EcosError("Less than ten years of jointly aligned monthly data")
-    if aligned.index[-1] < start or aligned.index[-1] > end:
-        raise EcosError("ECOS observations fall outside the requested period")
+    if (end.to_period("M") - aligned.index[-1].to_period("M")).n > 1:
+        raise EcosError("Latest jointly aligned observation is stale")
+    expected_months = len(pd.date_range(start, end, freq="MS"))
     records = [{"date": t.strftime("%Y-%m-%d"), **{k: float(row[k]) for k in series}} for t, row in aligned.iterrows()]
     return {"mode": "live", "source": "Bank of Korea ECOS", "history": records, "latest": {k: records[-1][k] for k in series},
             "observation_date": records[-1]["date"], "series_metadata": metadata,
+            "collection": {"requests": client.requests, "retries": client.retries,
+                           "duration_seconds": perf_counter() - started,
+                           "missing_months": expected_months - len(records)},
             "alignment": "Monthly policy series where available; daily market rates aggregated by arithmetic calendar-month mean. Missing months are not interpolated."}
 
 

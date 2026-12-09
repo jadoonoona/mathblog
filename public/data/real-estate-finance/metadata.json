@@ -1,7 +1,21 @@
 {
-  "schema_version": 1,
-  "pipeline_updated": "2026-12-04T18:11:41.612533+00:00",
+  "schema_version": 2,
+  "pipeline_updated": "2026-12-09T15:51:22.479561+00:00",
   "last_attempt_ok": true,
   "mode": "demo",
-  "observation_date": "2026-11-01"
+  "observation_date": "2026-11-01",
+  "api_attempt": {
+    "started_at": "2026-12-09T15:51:20.608223+00:00",
+    "stage": "complete",
+    "status": "skipped"
+  },
+  "last_live_collection": null,
+  "dataset_id": "3ceed1f03ea56c6a29db371a662dcfbbc840e9339120b79fd706e7c7a9151ce1",
+  "assumptions_id": "7a780575f2a36479be00df8b63b2312596fffbcc0f40a985ced47899d2fc1810",
+  "model_version": "b39d9c09dc916269ad00aeb27a3ef6075d794981d70acb86ecf4b59a4e29d52e",
+  "seed": 42,
+  "workflow_run_id": null,
+  "scenarios_completed": 4,
+  "simulation_count": 5000,
+  "model_validation": "sources_and_uses_reconciled"
 }

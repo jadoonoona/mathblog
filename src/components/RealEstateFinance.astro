@@ -1,4 +1,5 @@
 ---
+import RealEstateAutomation from './RealEstateAutomation.astro';
 import {defaults} from '../lib/real-estate-finance';
 import {controlGroups} from '../lib/real-estate-controls';
 import '../styles/real-estate-finance.css';
@@ -6,19 +7,20 @@ import {createTranslator, type FinanceLanguage} from '../lib/real-estate-i18n';
 const {lang = 'en'} = Astro.props as {lang?: FinanceLanguage};
 const t = createTranslator(lang);
 const base=import.meta.env.BASE_URL;
-const sections=[['overview','Overview'],['macro','Macro environment'],['assumptions','Assumptions'],['valuation','Asset valuation'],['capital','Capital structure'],['feasibility','Development'],['risk','Risk analytics'],['decision','Investment decision'],['methodology','Methodology']];
+const sections=[['api-automation','API pipeline'],['api-impact','API impact'],['overview','Overview'],['macro','Macro environment'],['assumptions','Assumptions'],['valuation','Asset valuation'],['capital','Capital structure'],['feasibility','Development'],['risk','Risk analytics'],['decision','Investment decision'],['methodology','Methodology']];
 ---
 <div id="real-estate-lab" data-lang={lang} data-bundle={`${base}data/real-estate-finance/dashboard_data.json`}>
  <a class="re-back" href={`${base}${lang === 'ko' ? 'ko/' : ''}projects/finance/`}>{t("Finance / Financial modelling for real estate")}</a>
  <header class="re-hero">
   <div class="re-eyebrow">{t("SEOUL · HYPOTHETICAL OFFICE DEVELOPMENT")}</div>
-  <h1>{t("Korea Real Estate Finance")}<br /><span>{t("& Risk Analytics")}</span></h1>
-  <p class="re-subtitle">{t("Macroeconomic-driven property valuation, development feasibility and investment risk simulation.")}</p>
-  <p>{t("An automated modelling framework connecting Bank of Korea ECOS benchmarks with property valuation, development cash flows, debt and equity financing, and quantitative risk analysis.")}</p>
+  <h1>{lang === "ko" ? "한국은행 Open API 기반 부동산 금융 모델링 및 투자 위험 분석 자동화 시스템" : "API-Driven Real Estate Financial Modelling and Automated Investment Risk Analytics"}</h1>
+  <p class="re-subtitle">{lang === "ko" ? "거시경제 데이터 수집부터 부동산 투자 분석 자동화까지" : "From Macroeconomic Data Extraction to Automated Real Estate Investment Analysis"}</p>
+
  </header>
  <nav class="re-nav" aria-label={t("Analytics sections")}>{sections.map(([id,title])=><a href={`#${id}`}>{t(title)}</a>)}</nav>
  <noscript><p class="re-notice">{t("Enable JavaScript to edit assumptions and run financial models. Validated research outputs remain available in")}<a href={`${base}data/real-estate-finance/cashflows.csv`}>{t("the cash flow CSV")}</a>.</p></noscript>
  <div id="model-error" class="re-notice re-error" role="alert" hidden></div>
+ <RealEstateAutomation lang={lang} />
  <section id="overview"><div class="re-section-head"><div><p class="re-eyebrow">{t("DEVELOPMENT UNDERWRITING")}</p><h2>{t("Investment overview")}</h2></div><span class="re-unit">{t("All monetary results in KRW billions")}</span></div>
   <div id="overview-kpis" class="re-kpis" aria-live="polite"></div>
   <p class="re-notice">{t("Illustrative property assumptions. Synthetic data, saved ECOS data and current ECOS data are explicitly identified above. Results are educational model outputs, not an appraisal, credit approval or investment recommendation.")}</p>

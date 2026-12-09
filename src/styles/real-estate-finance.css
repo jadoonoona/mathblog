@@ -1,5 +1,5 @@
 .real-estate-main {
-  max-width: 1280px;
+  max-width: none;
 }
 #real-estate-lab {
   --re-good: #087f72;
@@ -37,7 +37,6 @@
 .re-hero {
   padding: 2.6rem 0 2rem;
   border: 0;
-  max-width: 950px;
 }
 .re-eyebrow {
   font-size: 0.8rem;
@@ -59,7 +58,6 @@
 }
 .re-hero > p:not(.re-subtitle) {
   color: var(--color-text-muted);
-  max-width: 830px;
 }
 .re-status {
   margin-top: 1.5rem;

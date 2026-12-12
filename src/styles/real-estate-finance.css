@@ -487,9 +487,14 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: 0.75rem;
-  padding-inline-start: 1.5rem;
+  padding-inline-start: 0;
 }
 .re-pipeline li {
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  list-style-position: inside;
+  overflow-wrap: anywhere;
   padding: 0.8rem;
   border: 1px solid var(--color-border);
   background: var(--color-bg-alt);

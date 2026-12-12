@@ -50,6 +50,9 @@
   letter-spacing: -0.045em;
   margin: 1rem 0 1.4rem;
 }
+#real-estate-lab[data-lang='ko'] .re-hero h1 {
+  font-size: clamp(1.5rem, 2.85vw, 2rem);
+}
 .re-hero h1 span {
   color: var(--color-accent);
 }

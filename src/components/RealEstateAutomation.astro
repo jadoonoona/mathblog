@@ -6,7 +6,7 @@ import client from '../../projects/real-estate-finance/src/ecos_client.py?raw';
 import etl from '../../projects/real-estate-finance/src/data_pipeline.py?raw';
 import runner from '../../projects/real-estate-finance/src/run.py?raw';
 
-const { lang } = Astro.props;
+const { lang, part } = Astro.props;
 const b = (english: string, korean: string) => lang === 'ko' ? korean : english;
 const repo = 'https://github.com/jadoonoona/mathblog';
 const actions = repo + '/actions/workflows/deploy.yaml';
@@ -49,13 +49,20 @@ const research = [
   [b('What does automation improve, and where does it depend on judgment?', '자동화의 장점은 무엇이며 어떤 판단이 필요한가?'), b('The same transformations and tests run on each refresh. Release delays, data revisions, access restrictions and project-specific assumptions still require review.', '갱신마다 같은 변환과 테스트를 실행합니다. 발표 지연, 데이터 개정, 접근 제한 및 개별 사업 가정은 검토가 필요합니다.')],
 ];
 ---
+{part === 'status' && <section id="api-summary">
+  <h2>{b('API & Automation Status', 'API 데이터 및 자동화 현황')}</h2>
+  <p>{b('Bank of Korea ECOS · Scheduled refresh', '한국은행 ECOS · 예약 갱신')} {schedules.join(' · ')}</p>
+  <div id="api-summary-kpis" aria-live="polite"></div>
+  <p><a class="re-data-link" href="#api-integration">{b('API documentation and downloads', 'API 문서 및 데이터 다운로드')}</a><a href={actions}>{b('GitHub Actions runs', 'GitHub Actions 실행 기록')}</a></p>
+</section>}
+{part === 'technical' && <>
 <section id="api-automation">
   <h2>{b('API & Data Pipeline Status', 'API 데이터 수집 및 자동화 실행')}</h2>
   <p>{b('Real estate underwriting depends on interest-rate benchmarks that change over time. Manually maintained spreadsheets require repeated downloads, unit conversions and checks. The Bank of Korea ECOS REST API provides Korean policy and market rates that Python validates and transforms into monthly model inputs. GitHub Actions runs the saved analysis and GitHub Pages publishes its JSON and CSV outputs.', '기준 금리의 경우 때때로 바뀌기 때문에 수동으로 관리하는 스프레드시트는 데이터를 반복해서 다운로드하고 단위를 변환·검증해야 합니다. 한국은행 ECOS REST API에서 국내 정책·시장 금리를 수집하면 Python 코드가 검증 및 월별 입력값 변환을 수행합니다. GitHub Actions에서 분석을 실행하고 GitHub Pages에서 JSON·CSV 결과를 게시합니다.')}</p>
   <p>{b('Scheduled refreshes', '예약 갱신')} {schedules.join(' · ')} · {b('Execution can be delayed. Monthly inputs change with new observations. Browser edits rerun the model locally using saved data.', '실행이 지연될 수 있습니다. 새 관측치가 발표되면 월별 입력값이 바뀝니다. 브라우저에서 입력을 수정하면 저장된 데이터를 바탕으로 모델을 즉시 다시 계산합니다.')}</p>
   <div id="api-status" aria-live="polite">{b('Loading saved analysis status…', '저장된 분석 상태를 불러오는 중…')}</div>
   <p><a href={actions}>{b('GitHub Actions execution history and publication status', 'GitHub Actions 실행 기록 및 배포 상태')}</a> <a id="api-workflow-run" hidden>{b('Workflow run for this build', '이 빌드의 워크플로 실행 기록')}</a></p>
-  <div id="api-stages"></div>
+  <details class="re-controls"><summary>{b('Workflow stages and provenance', '워크플로 단계 및 데이터 출처')}</summary><div id="api-stages"></div></details>
   <h3>{b('API Integration & Automated Financial Modelling Pipeline', 'API 연동 및 금융 모델링 자동화 구조')}</h3>
   <ol class="re-pipeline">{stages.map(stage => <li>{stage}</li>)}</ol>
   <p class="re-notice">{b('Transient request failure → up to three retries with exponential backoff → keep the previous valid snapshot if collection or validation fails → display the attempt separately from the retained data.', '일시적 요청 오류 → 지수 백오프로 최대 3회 재시도 → 수집·검증 실패 시 직전 유효 스냅샷 유지 → 시도 결과와 저장된 데이터 상태를 별도 표시')}</p>
@@ -70,7 +77,7 @@ const research = [
     <pre><code>{JSON.stringify({StatisticSearch:{list_total_count:1,row:[{STAT_CODE:'722Y001',ITEM_CODE1:'0101000',TIME:'202411',DATA_VALUE:'3',UNIT_NAME:'Percent Per Annum'}]}}, null, 2)}</code></pre>
     <p>{b('Fields from a public sample request verified on 9 December 2026. The record becomes {date: "2024-11-01", base: 0.03} before joining other indicators by month. The dashboard snapshot has its own data mode.', '2026년 12월 9일 확인한 공개 샘플 응답의 일부입니다. {date: "2024-11-01", base: 0.03}으로 변환한 뒤 동일 월의 지표와 결합합니다. 대시보드 스냅샷의 데이터 모드는 별도로 표시됩니다.')}</p>
   </details>
-  <div class="re-table-wrap"><table>
+  <details class="re-controls"><summary>{b('Economic indicator registry', '경제지표 목록')}</summary><div class="re-table-wrap"><table>
     <caption>{b('Configured ECOS indicators and model dependencies', '설정된 ECOS 지표와 금융모델 연계')}</caption>
     <thead><tr>{[b('Indicator', '지표'),b('Table / item', '통계표 / 항목'),b('Source → processed', '원본 → 처리 단위'),b('Series coverage', '지표별 관측 범위'),b('Model input', '금융모델 입력'),b('Affected outputs', '관련 결과')].map(label => <th scope="col">{label}</th>)}</tr></thead>
     <tbody>{config.series.map(spec => {
@@ -83,7 +90,7 @@ const research = [
         <td>{purposes[spec.id][1]}</td><td>{purposes[spec.id][2]}</td>
       </tr>;
     })}</tbody>
-  </table></div>
+  </table></div></details>
   <p>{b('Configured codes and frequencies were checked against ECOS catalogue metadata. Live collection rechecks identity, tenor and units before loading observations.', '코드와 주기는 ECOS 통계 목록에서 확인했습니다. 실제 수집 시 지표, 만기 및 단위를 다시 검증합니다.')} <a href={repo+'/blob/main/projects/real-estate-finance/ecos-metadata-verification.json'}>{verification.verified_date}</a></p>
   <h3>{b('Automated Data Extraction, Transformation and Loading', 'API 데이터 수집·전처리·적재 자동화')}</h3>
   <p>{b('Python requests each page with 10-second connect and 40-second read timeouts. It parses dates, drops missing values and exact duplicates, rejects conflicting duplicates, converts percentages to decimals and averages available daily rates by calendar month. The join retains only shared months without interpolation. Live validation requires at least 120 shared months and checks the latest month for freshness.', 'Python은 연결 10초·읽기 40초 제한으로 페이지별 요청을 보냅니다. 날짜를 파싱하고 결측치와 완전 중복을 제거하며, 값이 다른 중복은 거부합니다. 백분율을 소수로 바꾸고 일별 금리는 달력 월별로 평균합니다. 공통 관측월만 결합하고 보간은 수행하지 않습니다. 실제 데이터는 공통 관측월이 120개 이상이어야 하며 최신 관측월의 신선도를 검증합니다.')}</p>
@@ -93,9 +100,15 @@ const research = [
     {snippets.map(([file, purpose, code]) => <details class="re-controls"><summary>{purpose}</summary><a href={repo+'/blob/main/'+file}>{file}</a><pre><code>{code}</code></pre></details>)}
   </details>
 </section>
-<section id="api-impact">
-  <h2>{b('How API Data Affects Investment Analysis', 'API 경제지표가 투자 분석 결과에 미치는 영향')}</h2>
+</>}
+{part === 'impact' && <section id="api-impact">
+  <h2>{b('How API Data Affects Real Estate Investment Results', 'API 경제지표 변화가 투자 분석 결과에 미치는 영향')}</h2>
   <p>{b('Select a month to compare with the latest saved month under the same current project assumptions. If you enter rate overrides, the second column becomes a hypothetical scenario. Browser inputs do not send ECOS requests.', '비교할 관측월을 선택하면 현재 사업 가정을 고정한 상태로 최신 관측월과 비교합니다. 금리 가정을 입력하면 비교 열은 가상 시나리오로 전환됩니다. 브라우저 입력은 ECOS에 요청을 보내지 않습니다.')}</p>
+  <ul class="re-impact-paths">
+    <li>{b('Treasury yield + assumed property spread → automatic cap rates → value, LTV and returns.', '국고채 금리 + 부동산 스프레드 가정 → 자동 자본환원율 → 가치, LTV 및 투자수익률')}</li>
+    <li>{b('CD rate + assumed loan margin → floating interest → DSCR, equity cash flow and IRR.', 'CD 금리 + 대출 가산금리 가정 → 변동 대출금리 → DSCR, 자기자본 현금흐름 및 IRR')}</li>
+    <li>{b('Paired Treasury and CD history → simulated rate shocks → loss probability, VaR and expected shortfall. Policy and corporate rates provide context.', '국고채·CD 금리 이력 → 금리 충격 시뮬레이션 → 손실 확률, VaR 및 기대손실. 기준금리와 회사채 금리는 참고 지표입니다.')}</li>
+  </ul>
   <form id="api-compare-form" class="re-grid">
     <label>{b('Comparison month','비교 관측월')} <select id="api-month" disabled></select></label>
     <label>{b('Treasury override (%)','가상 국고채 금리 (%)')} <input id="api-treasury" type="number" step="any" /></label>
@@ -111,16 +124,15 @@ const research = [
   <p>{b('Risk comparisons use the same seed and run count. Each side calibrates rate shocks using only its saved history up to its comparison month. Different calibration windows can produce different rate shocks.', '위험 비교에는 동일한 난수 시드와 실행 횟수를 적용합니다. 금리 충격은 각 비교 시점까지의 저장 이력으로 추정합니다. 추정 기간이 다르면 금리 충격도 달라질 수 있습니다.')}</p>
   <p>{b('The retrospective holds underwriting assumptions constant. The snapshot does not contain release vintages, so the charts are illustrative counterfactuals rather than a real-time backtest or historical transaction values.', '과거 비교에서는 투자심사 가정을 고정합니다. 스냅샷에는 최초 발표 시점별 데이터가 없으므로 차트는 가상의 모형 결과이며 실시간 백테스트나 과거 거래 가격이 아닙니다.')}</p>
   <div class="re-two"><div id="api-history-npv" class="re-chart"></div><div id="api-history-rates" class="re-chart"></div></div>
-</section>
-<section id="api-findings">
+</section>}
+{part === 'research' && <section id="api-findings">
   <h2>{b('Why API-Based Automation Matters', 'API 기반 금융 모델링 자동화의 필요성과 효과')}</h2>
   <div class="re-table-wrap"><table><thead><tr><th>{b('Process','단계')}</th><th>{b('Manual','수동')}</th><th>{b('Automated','자동')}</th></tr></thead><tbody>
     <tr><th scope="row">{b('Collection and preparation','수집 및 가공')}</th><td>{b('Download and edit spreadsheets','스프레드시트 다운로드·편집')}</td><td>{b('Scheduled API requests and Python ETL','예약 API 요청과 Python ETL')}</td></tr>
     <tr><th scope="row">{b('Analysis and validation','분석 및 검증')}</th><td>{b('Replace inputs and reconcile models manually','입력 교체 및 수동 검증')}</td><td>{b('Rerun the same model, scenarios and tests','동일 모델·시나리오·테스트 재실행')}</td></tr>
     <tr><th scope="row">{b('Publication and reproducibility','게시 및 재현성')}</th><td>{b('Upload files and maintain separate copies','파일 업로드 및 사본 관리')}</td><td>{b('Publish JSON and CSV identified by dataset and assumptions hashes','데이터셋·가정 해시가 포함된 JSON 및 CSV 게시')}</td></tr>
   </tbody></table></div>
-  <details class="re-controls"><summary>{b('Research questions and findings', '연구 질문 및 결과')}</summary>
+  <h3>{b('Research questions and findings', '연구 질문 및 결과')}</h3>
     <ol>{research.map(([question, answer]) => <li><strong>{question}</strong><p>{answer}</p></li>)}</ol>
-  </details>
   <p><a class="re-data-link" href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule">{b('GitHub Actions schedule documentation', 'GitHub Actions 예약 실행 문서')}</a><a href={repo+'/blob/main/projects/real-estate-finance/README.md'}>{b('Project methodology and references', '프로젝트 분석 방법 및 참고 문헌')}</a></p>
-</section>
+</section>}

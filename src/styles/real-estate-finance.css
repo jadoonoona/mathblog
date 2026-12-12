@@ -518,3 +518,73 @@
   display: grid;
   gap: 0.25rem;
 }
+
+#real-estate-lab .re-hero {
+  padding: 1rem 0 0.75rem;
+}
+#real-estate-lab .re-stack {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+#real-estate-lab #overview,
+#real-estate-lab #api-summary {
+  margin-block: 0.75rem 1.5rem;
+}
+#project-profile .re-kpi,
+#api-summary-kpis .re-kpi {
+  padding: 0.65rem 0.8rem;
+}
+#project-profile .re-kpi strong,
+#api-summary-kpis .re-kpi strong {
+  font-size: 1rem;
+}
+.re-kpi-pass { border-inline-start: 3px solid var(--re-good); }
+.re-kpi-conditional { border-inline-start: 3px solid var(--re-gold); }
+.re-kpi-fail { border-inline-start: 3px solid var(--re-bad); }
+.re-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.2rem;
+  margin-block: 0.75rem;
+}
+.re-impact-paths {
+  padding-inline-start: 1.5rem;
+}
+@media (max-width: 540px) {
+  #project-profile,
+  #overview-kpis,
+  #api-summary-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  #real-estate-lab .re-hero {
+    padding-block: 0.35rem;
+  }
+  #real-estate-lab .re-hero h1 {
+    margin-block: 0.45rem 0.6rem;
+  }
+  #real-estate-lab .re-hero .re-subtitle {
+    font-size: 0.95rem;
+    line-height: 1.4;
+    margin-block: 0.45rem;
+  }
+  #real-estate-lab .re-stack {
+    line-height: 1.35;
+    margin-block: 0.35rem;
+  }
+  #real-estate-lab #overview {
+    padding-top: 0.75rem;
+  }
+  #overview .re-section-head .re-eyebrow {
+    display: none;
+  }
+  #project-profile {
+    gap: 0.5rem;
+    margin-block: 0.65rem;
+  }
+  #project-profile .re-kpi {
+    padding: 0.45rem 0.55rem;
+  }
+}

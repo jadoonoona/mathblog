@@ -17,6 +17,22 @@ const f = (
   min?: number,
   max?: number,
 ): Field => ({ key, label, unit, scale, step, min, max });
+export const financeMoneyScale = (lang: string) => lang === "ko" ? 1e8 : 1e9;
+
+export function localiseFinanceField(field: Field, lang: string): Field {
+  if (lang !== "ko") return field;
+  const scale = field.unit === "KRW bn" ? financeMoneyScale(lang)
+    : field.key === "monthly_rent" ? 1e4 : field.scale;
+  if (scale === field.scale) return field;
+  const ratio = field.scale / scale;
+  return {
+    ...field, scale, unit: field.key === "monthly_rent" ? "KRW ten thousand" : field.unit,
+    step: field.step * ratio,
+    min: field.min === undefined ? undefined : field.min * ratio,
+    max: field.max === undefined ? undefined : field.max * ratio,
+  };
+}
+
 const money = (k: Field["key"], l: string) => f(k, l, "KRW bn", 1e9, 0.1, 0);
 const pct = (k: Field["key"], l: string, min = 0, max = 100) =>
   f(k, l, "%", 0.01, 0.1, min, max);

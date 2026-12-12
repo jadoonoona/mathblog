@@ -1,3 +1,4 @@
+import { financeMoneyScale } from "../lib/real-estate-controls";
 import {
   createTranslator,
   translateModelError,
@@ -27,6 +28,7 @@ async function initialise(root: HTMLElement) {
   let refreshApiComparison = () => {};
   const t = createTranslator(lang);
   const locale = ko ? "ko-KR" : "en-GB";
+  const moneyScale = financeMoneyScale(lang);
   const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
     root.querySelector<T>(`#${id}`)!;
   const esc = (v: unknown) =>
@@ -49,7 +51,7 @@ async function initialise(root: HTMLElement) {
           maximumFractionDigits: d,
         });
   const bn = (v: number | null | undefined) =>
-      v == null ? t("N/A") : number(v / 1e9),
+      v == null ? t("N/A") : number(v / moneyScale),
     pct = (v: number | null | undefined) =>
       v == null ? t("N/A") : `${number(v * 100)}%`,
     times = (v: number | null | undefined) =>
@@ -287,49 +289,55 @@ async function initialise(root: HTMLElement) {
       pct,
     );
   }
-  function render() {
-    r = model(p, m);
+  function render(result = model(p, m)) {
+    r = result;
     valid = true;
     refreshApiComparison();
-    kpis("overview-kpis", [
-      [
-        t("Property value"),
-        bn(r.property_value),
-        t("Stabilised, at completion"),
-      ],
-      [
-        t("Total development cost"),
-        bn(r.total_cost),
-        t("Includes financing & reserve"),
-      ],
-      [t("Project IRR"), pct(r.project_irr), t("Unlevered")],
-      [t("Equity IRR"), pct(r.equity_irr), t("After financing")],
-      [
-        t("Equity NPV"),
-        bn(r.equity_npv),
-        `${pct(p.equity_discount)} ${ko ? "자기자본 할인율" : "discount rate"}`,
-      ],
-      [
-        t("Stabilised LTV"),
-        pct(r.ltv),
-        t("Completion debt / direct-cap value"),
-      ],
-      [
-        t("Minimum DSCR"),
-        times(r.min_dscr),
-        t("Operating period; excludes balloon"),
-      ],
-      [
-        t("Nominal equity loss probability"),
-        simulationFresh && simulation
-          ? pct(simulation.probabilities.nominal_loss)
-          : t("Rerun required"),
-        t("Model-implied; latest simulation only"),
-      ],
+    const buildYears = p.construction_years + p.delay_years;
+    const years = (value: number) => number(value, 0) + (ko ? "년" : " yr");
+    const area = (value: number) => value > 0
+      ? number(value, 0) + (ko ? "평" : " pyeong") : t("N/A");
+    const amount = (value: number) => bn(value) + " " + t("KRW bn");
+    const pp = (value: number) => number(value * 100) + " pp";
+    kpis("project-profile", [
+      [t("Project profile"), t("Hypothetical Seoul office development"), t("Develop, operate and sell")],
+      [t("Site area (0 = unspecified)"), area(p.site_area)],
+      [t("Income-producing rentable area"), area(p.rentable_area)],
+      [t("Construction including delay"), years(buildYears)],
+      [t("Operating period after completion"), years(p.holding_years)],
+      [t("Total investment period"), years(buildYears + p.holding_years)],
     ]);
-    $("overview-kpis")
-      .lastElementChild!.querySelector("strong")!
-      .setAttribute("data-downside", "");
+    kpis("overview-kpis", [
+      [t("Total development cost"), amount(r.total_cost), t("Includes financing & reserve")],
+      [t("Property value"), amount(r.property_value), t("Stabilised, at completion")],
+      [t("Project IRR"), pct(r.project_irr), t("Unlevered")],
+      [t("Equity IRR"), pct(r.equity_irr), t("Target equity IRR") + " " + pct(p.target_irr)
+        + (r.equity_irr === null ? "" : " · " + pp(r.equity_irr - p.target_irr))],
+      [t("Equity NPV"), amount(r.equity_npv), (ko ? "할인율 " : "Discount rate ") + pct(p.equity_discount)],
+      [t("Equity multiple"), times(r.equity_multiple), t("After financing")],
+      [t("Minimum DSCR"), times(r.min_dscr), (ko ? "하한 " : "Minimum ") + times(p.min_dscr)],
+      [t("Stabilised LTV"), pct(r.ltv), (ko ? "상한 " : "Maximum ") + pct(p.max_ltv)],
+    ]);
+    const overviewCards = $("overview-kpis").children;
+    for (const [index, passes, value] of [
+      [3, r.constraints.return, r.equity_irr],
+      [6, r.constraints.dscr, r.min_dscr],
+      [7, r.constraints.ltv, r.ltv],
+    ] as const) {
+      if (value !== null) {
+        const near = index === 6 && value < p.min_dscr + 0.1
+          || index === 7 && value > p.max_ltv - 0.05;
+        const outcome = !passes ? "Fail" : near ? "Conditional" : "Pass";
+        overviewCards[index].classList.add("re-kpi-" + outcome.toLowerCase());
+        const note = overviewCards[index].querySelector("small");
+        if (note) note.textContent += " · " + t(outcome);
+      }
+    }
+    chart("overview-cashflow", t("Annual equity cash flow"), r.rows.map(row => row.year), [
+      {name: t("Net equity cash flow"), values: r.rows.map(row => row.equity_cf / moneyScale)},
+      {name: t("Net sale proceeds"), values: r.rows.map(row => row.exit / moneyScale)},
+      {name: t("Exit debt repayment"), values: r.rows.map(row => -row.balloon / moneyScale)},
+    ], value => number(value, 0), value => number(value) + " " + t("KRW bn"));
     $("model-warnings").innerHTML = r.warnings
       .map((w) => `<p>${esc(t(w))}</p>`)
       .join("");
@@ -383,7 +391,7 @@ async function initialise(root: HTMLElement) {
         {
           name: t("Completion value (KRW bn)"),
           values: caps.map(
-            (going_cap) => model({ ...p, going_cap }, m).property_value / 1e9,
+            (going_cap) => model({ ...p, going_cap }, m).property_value / moneyScale,
           ),
         },
       ],
@@ -398,10 +406,10 @@ async function initialise(root: HTMLElement) {
       t("Annual property cash flow forecast"),
       op.map((row) => row.year),
       [
-        { name: t("NOI (KRW bn)"), values: op.map((row) => row.noi / 1e9) },
+        { name: t("NOI (KRW bn)"), values: op.map((row) => row.noi / moneyScale) },
         {
           name: t("Cash flow before exit (KRW bn)"),
-          values: op.map((row) => (row.noi - row.capex) / 1e9),
+          values: op.map((row) => (row.noi - row.capex) / moneyScale),
         },
       ],
       (v) => (ko ? `${v}년 차` : `Year ${v}`),
@@ -485,15 +493,15 @@ async function initialise(root: HTMLElement) {
       [
         {
           name: t("Outstanding (KRW bn)"),
-          values: r.rows.map((row) => row.balance / 1e9),
+          values: r.rows.map((row) => row.balance / moneyScale),
         },
         {
           name: t("New base-facility draws (KRW bn)"),
-          values: r.rows.map((row) => row.debt_draw / 1e9),
+          values: r.rows.map((row) => row.debt_draw / moneyScale),
         },
         {
           name: t("Principal repaid (KRW bn)"),
-          values: r.rows.map((row) => (row.principal + row.balloon) / 1e9),
+          values: r.rows.map((row) => (row.principal + row.balloon) / moneyScale),
         },
       ],
       (v) => (ko ? `${v}년 차` : `Year ${v}`),
@@ -506,7 +514,7 @@ async function initialise(root: HTMLElement) {
       [
         {
           name: t("Interest (KRW bn)"),
-          values: r.rows.map((row) => row.interest / 1e9),
+          values: r.rows.map((row) => row.interest / moneyScale),
         },
       ],
       (v) => (ko ? `${v}년 차` : `Year ${v}`),
@@ -676,7 +684,7 @@ async function initialise(root: HTMLElement) {
       [
         {
           name: t("KRW bn"),
-          values: r.rows.map((row) => (cumulative += row.equity_cf) / 1e9),
+          values: r.rows.map((row) => (cumulative += row.equity_cf) / moneyScale),
         },
       ],
       (v) => (ko ? `${v}년 차` : `Year ${v}`),
@@ -724,6 +732,20 @@ async function initialise(root: HTMLElement) {
           (r.ltv !== null && r.ltv > p.max_ltv - 0.05)
         ? "Conditional"
         : "Pass";
+    const overviewRisk = simulationFresh && simulation
+      ? pct(simulation.probabilities.negative_npv) : t("Rerun required");
+    const exitHeadroom = r.break_even_exit_cap === null ? t("N/A")
+      : pp(r.break_even_exit_cap - r.exit_cap);
+    const overviewMessage = failed.length
+      ? (ko ? "미충족 제약 " : "Unmet constraints ") + failed.join(", ")
+      : status === "Conditional" ? t("Small margins may constrain the investment.")
+        : t("All configured return and financing constraints are satisfied.");
+    $("overview-feasibility").innerHTML =
+      '<div class="re-decision ' + status.toLowerCase() + '"><strong>'
+      + esc(t(status) + " · " + t("Current underwriting case")) + '</strong><p>'
+      + esc(overviewMessage) + '</p><p>' + esc(t("Exit cap-rate headroom") + " " + exitHeadroom)
+      + ' · ' + esc(t("Negative equity NPV probability")) + ' <strong data-downside>'
+      + esc(overviewRisk) + '</strong></p></div>';
     $("decision-summary").innerHTML =
       `<div class="re-decision ${status.toLowerCase()}"><strong>${esc(t(status))} · ${esc(t("Current underwriting case"))}</strong><p>${esc(failed.length ? (ko ? `미충족 제약: ${failed.join(", ")}.` : `Constraints not satisfied: ${failed.join(", ")}.`) : status === "Conditional" ? t("All hard constraints pass, with limited coverage or leverage headroom.") : t("All configured return and financing constraints are satisfied."))}</p><p>${esc(r.equity_npv < 0 ? t("Equity NPV is negative at the selected discount rate.") : t("Equity NPV is non-negative at the selected discount rate."))} ${esc(land.maximum === null ? t("No feasible land price was found.") : p.land_cost > land.maximum ? t("The acquisition assumption exceeds supportable land value.") : t("The acquisition assumption is within the estimated land limit."))}</p></div>`;
     kpis("land-kpis", [
@@ -734,7 +756,7 @@ async function initialise(root: HTMLElement) {
         t("Maximum price per site pyeong"),
         land.per_pyeong === null
           ? t("Site area not provided")
-          : number(land.per_pyeong, 0),
+          : ko ? number(land.per_pyeong / 1e4) + "만원" : number(land.per_pyeong, 0),
         t("KRW / site pyeong"),
       ],
       [
@@ -870,7 +892,7 @@ async function initialise(root: HTMLElement) {
     histogram(
       "npv-histogram",
       t("Equity NPV distribution (KRW bn)"),
-      s.samples.map((v) => v.equity_npv / 1e9),
+      s.samples.map((v) => v.equity_npv / moneyScale),
       (v) => number(v, 1),
     );
     const cdf = irrs.filter(
@@ -910,7 +932,7 @@ async function initialise(root: HTMLElement) {
     } else
       $("scatter-chart").innerHTML =
         `<p>${esc(t("No defined IRRs available for scatter plot."))}</p>`;
-    const npvs = s.samples.map((v) => v.equity_npv / 1e9).sort((a, b) => a - b);
+    const npvs = s.samples.map((v) => v.equity_npv / moneyScale).sort((a, b) => a - b);
     $("box-chart").innerHTML =
       `<h3>${esc(t("Equity return and NPV percentile boxes"))}</h3>${[
         { name: t("Equity IRR"), v: irrs, format: pct },
@@ -946,7 +968,7 @@ async function initialise(root: HTMLElement) {
         )
         .join("");
     const downside = root.querySelector("[data-downside]");
-    if (downside) downside.textContent = pct(prob.nominal_loss);
+    if (downside) downside.textContent = pct(prob.negative_npv);
   }
   const form = $<HTMLFormElement>("assumption-form");
   function readInputs() {
@@ -975,9 +997,9 @@ async function initialise(root: HTMLElement) {
   function update() {
     try {
       const candidate = readInputs();
-      model(candidate, m);
+      const result = model(candidate, m);
       p = candidate;
-      render();
+      render(result);
       $("run-simulation").removeAttribute("disabled");
       $("export-cashflows").removeAttribute("disabled");
       $("download-assumptions").removeAttribute("disabled");
@@ -1167,6 +1189,21 @@ async function initialise(root: HTMLElement) {
     const digest = (value?: string) => value?.slice(0, 12) ?? t("N/A");
     const cells = [...root.querySelectorAll<HTMLElement>("[data-api-series]")];
     const stale = macro?.mode !== "demo" && macro?.observation_date && Date.now() - Date.parse(macro.observation_date) > 65 * 86400000;
+    const observation = macro?.observation_date ?? t("N/A");
+    const validation = status(meta?.model_validation === "sources_and_uses_reconciled" ? "successful" : undefined);
+    const latestAttempt = status(attempt?.status ?? (meta?.last_attempt_ok === false ? "failed" : undefined));
+    const overviewMode = $("overview-data-mode");
+    overviewMode.textContent = t("Current data mode") + " · " + modeLabel
+      + (stale ? " · " + apiText("Stale observation", "오래된 관측치") : "")
+      + " · " + t("Investment results are illustrative.");
+    kpis("api-summary-kpis", [
+      [t("Current data mode"), modeLabel],
+      [t("Observation month"), observation],
+      [apiText("Latest ECOS attempt", "최근 ECOS 수집 시도"), latestAttempt, stamp(attempt?.started_at ?? meta?.last_attempt)],
+      [apiText("Last successful actual collection", "마지막 실제 데이터 수집 성공"), stamp(meta?.last_live_collection)],
+      [apiText("Last saved calculation", "마지막 저장 모델 계산"), stamp(meta?.pipeline_updated)],
+      [apiText("Sources & Uses check", "조달 및 사용 자금 검증"), validation],
+    ]);
     kpis("api-status", [
       [apiText("Data mode", "데이터 모드"), modeLabel, stale ? apiText("Stale observation", "오래된 관측치") : undefined],
       [apiText("Configured / collected ECOS indicators", "설정 / 수집된 ECOS 지표"), count(cells.length) + " / " + count(Object.keys(macro?.series_metadata ?? {}).length)],
@@ -1235,7 +1272,7 @@ async function initialise(root: HTMLElement) {
           : history[Number(month.value)];
         const alternative = {...previous, treasury: rate("treasury", previous.treasury), cd: rate("cd", previous.cd)};
         const alternativeP = {...p, property_premium: rate("premium", p.property_premium), senior_spread: rate("margin", p.senior_spread)};
-        const current = model(p, m);
+        const current = r;
         const compared = model(alternativeP, alternative);
         const overridden = [...form.querySelectorAll("input")].some(input => input.value !== "");
         const bp = (value: number) => number(value * 10000) + " bp";
@@ -1300,8 +1337,8 @@ async function initialise(root: HTMLElement) {
       });
       const indexes = history.map((_, i) => i);
       const date = (i: number) => history[i].date.slice(0, 7);
-      chart("api-history-npv", apiText("Counterfactual equity NPV · KRW bn", "가상 자기자본 NPV · 십억원") + " · " + modeName(),
-        indexes, [{name: t("Equity NPV"), values: results.map(entry => entry ? entry.equity_npv / 1e9 : null)}], date, number);
+      chart("api-history-npv", apiText("Counterfactual equity NPV · KRW bn", "가상 자기자본 NPV · 억원") + " · " + modeName(),
+        indexes, [{name: t("Equity NPV"), values: results.map(entry => entry ? entry.equity_npv / moneyScale : null)}], date, number);
       chart("api-history-rates", apiText("Counterfactual underwriting rates", "가상 투자심사 금리") + " · " + modeName(),
         indexes, [{name: t("Going-in cap rate"), values: results.map(entry => entry?.going_cap ?? null)},
           {name: t("Senior borrowing rate"), values: results.map(entry => entry?.senior_rate ?? null)}], date, pct);

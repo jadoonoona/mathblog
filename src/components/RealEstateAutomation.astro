@@ -52,7 +52,6 @@ const research = [
 <section id="api-automation">
   <h2>{b('API & Data Pipeline Status', 'API 데이터 수집 및 자동화 실행')}</h2>
   <p>{b('Real estate underwriting depends on interest-rate benchmarks that change over time. Manually maintained spreadsheets require repeated downloads, unit conversions and checks. The Bank of Korea ECOS REST API provides Korean policy and market rates that Python validates and transforms into monthly model inputs. GitHub Actions runs the saved analysis and GitHub Pages publishes its JSON and CSV outputs.', '기준 금리의 경우 때때로 바뀌기 때문에 수동으로 관리하는 스프레드시트는 데이터를 반복해서 다운로드하고 단위를 변환·검증해야 합니다. 한국은행 ECOS REST API에서 국내 정책·시장 금리를 수집하면 Python 코드가 검증 및 월별 입력값 변환을 수행합니다. GitHub Actions에서 분석을 실행하고 GitHub Pages에서 JSON·CSV 결과를 게시합니다.')}</p>
-  <p><strong>Bank of Korea ECOS · REST API</strong> · Python · TypeScript · GitHub Actions · GitHub Pages</p>
   <p>{b('Scheduled refreshes', '예약 갱신')} {schedules.join(' · ')} · {b('Execution can be delayed. Monthly inputs change with new observations. Browser edits rerun the model locally using saved data.', '실행이 지연될 수 있습니다. 새 관측치가 발표되면 월별 입력값이 바뀝니다. 브라우저에서 입력을 수정하면 저장된 데이터를 바탕으로 모델을 즉시 다시 계산합니다.')}</p>
   <div id="api-status" aria-live="polite">{b('Loading saved analysis status…', '저장된 분석 상태를 불러오는 중…')}</div>
   <p><a href={actions}>{b('GitHub Actions execution history and publication status', 'GitHub Actions 실행 기록 및 배포 상태')}</a> <a id="api-workflow-run" hidden>{b('Workflow run for this build', '이 빌드의 워크플로 실행 기록')}</a></p>

@@ -6,7 +6,7 @@ import {
   translateModelError,
   messages,
 } from "../src/lib/real-estate-i18n.ts";
-import { controlGroups } from "../src/lib/real-estate-controls.ts";
+import { controlGroups, financeMoneyScale, localiseFinanceField } from "../src/lib/real-estate-controls.ts";
 
 test("every assumption label and non-symbol unit has a Korean translation without changing financial scales", () => {
   const ko = createTranslator("ko"),
@@ -20,7 +20,7 @@ test("every assumption label and non-symbol unit has a Korean translation withou
         assert.notEqual(ko(field.unit), field.unit);
     }
   }
-  assert.equal(ko("KRW bn"), "십억원");
+  assert.equal(ko("KRW bn"), "억원");
   assert.equal(
     controlGroups[0].fields.find((f) => f.key === "land_cost")?.scale,
     1e9,
@@ -105,4 +105,17 @@ test("Korean Finance and header language navigation reach the matching dashboard
     "utf8",
   );
   assert.ok(listing.includes("link: 'ko/projects/real-estate-finance/'"));
+});
+
+test("local monetary controls round-trip to canonical won", () => {
+  const fields = controlGroups.flatMap(group => group.fields);
+  assert.equal(91_460_000_000 / financeMoneyScale("ko"), 914.6);
+  assert.equal(91_460_000_000 / financeMoneyScale("en"), 91.46);
+  for (const [key, won, expected] of [["land_cost", 28e9, 280], ["monthly_rent", 150_000, 15]] as const) {
+    const field = fields.find(value => value.key === key)!;
+    const korean = localiseFinanceField(field, "ko");
+    assert.equal(won / korean.scale, expected);
+    assert.equal(expected * korean.scale, won);
+    assert.equal(localiseFinanceField(field, "en"), field);
+  }
 });

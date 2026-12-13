@@ -93,7 +93,8 @@ class FixtureClient:
             raise FredError('Optional series unavailable')
         titles = {'base': 'Immediate Rates for Korea', 'cd': '3-Month Interbank Rates for Korea', 'treasury': '10-Year Government Yield for Korea'}
         spec = next(s for s in CATALOG if s['id'] == series_id)
-        return {'id': series_id, 'title': titles[spec['role']], 'units': 'Dollars' if self.bad_units else 'Percent', 'frequency_short': 'M'}
+        return {'id': series_id, 'title': titles[spec['role']], 'units': 'Dollars' if self.bad_units else 'Percent',
+                'frequency_short': 'M', 'frequency': 'Monthly', 'seasonal_adjustment': 'Not Seasonally Adjusted'}
 
     def observations(self, series_id, start, end):
         return [{'date': date.strftime('%Y-%m-%d'), 'value': '3'} for date in pd.date_range('2010-01-01', '2021-01-01', freq='MS') if date != pd.Timestamp('2013-05-01')]
@@ -129,3 +130,32 @@ def test_fred_failure_preserves_financial_results_and_marks_saved_data(tmp_path,
     assert saved['macroeconomic_data']['mode'] == 'last-successful'
     assert saved['metadata']['pipeline_updated'] == 'prior'
     assert saved['metadata']['last_attempt_ok'] is False
+
+
+def test_merged_pipeline_exports_fred_provenance_and_rebuilds_offline(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(fred_data, 'CATALOG', CATALOG[:3])
+    macro = collect('2021-01-15', FixtureClient())
+    fetch = Mock(return_value=macro)
+    monkeypatch.setattr(run, 'fetch', fetch)
+    monkeypatch.setattr(run, 'DEFAULTS', run.DEFAULTS | {'iterations': 5})
+    monkeypatch.setattr('sys.argv', ['run', '--output', str(tmp_path)])
+    assert run.main() == 0
+    first = json.loads((tmp_path / 'dashboard_data.json').read_text())
+    assert first['metadata']['provider'] == 'FRED'
+    assert first['metadata']['api_attempt']['status'] == 'successful'
+    assert first['metadata']['dataset_id'] == run.fingerprint(macro['history'])
+    assert (tmp_path / 'economic_history.csv').read_text().splitlines()[0] == 'date,base,cd,treasury'
+    csv = (tmp_path / 'fred_observations.csv').read_text()
+    assert 'IRSTCI01KRM156N' in csv and 'IRLTLT01KRM156N' in csv
+    assert 'economic_var99' in first['simulation_results']
+    fetch.reset_mock(side_effect=True)
+    fetch.side_effect = AssertionError('Cached rebuild must not contact the API')
+    monkeypatch.setattr('sys.argv', ['run', '--cached', '--output', str(tmp_path)])
+    assert run.main() == 0
+    fetch.assert_not_called()
+    cached = json.loads((tmp_path / 'dashboard_data.json').read_text())
+    assert cached['metadata']['api_attempt']['status'] == 'skipped'
+    assert cached['metadata']['last_live_collection'] == macro['retrieved_at']
+    assert cached['metadata']['dataset_id'] == first['metadata']['dataset_id']
+    assert cached['base_case'] == first['base_case']

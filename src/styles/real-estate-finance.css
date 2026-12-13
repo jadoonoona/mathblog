@@ -1,5 +1,5 @@
 .real-estate-main {
-  max-width: 1280px;
+  max-width: none;
 }
 #real-estate-lab {
   --re-good: #087f72;
@@ -37,7 +37,6 @@
 .re-hero {
   padding: 2.6rem 0 2rem;
   border: 0;
-  max-width: 950px;
 }
 .re-eyebrow {
   font-size: 0.8rem;
@@ -51,6 +50,9 @@
   letter-spacing: -0.045em;
   margin: 1rem 0 1.4rem;
 }
+#real-estate-lab[data-lang='ko'] .re-hero h1 {
+  font-size: clamp(1.5rem, 2.85vw, 2rem);
+}
 .re-hero h1 span {
   color: var(--color-accent);
 }
@@ -59,7 +61,6 @@
 }
 .re-hero > p:not(.re-subtitle) {
   color: var(--color-text-muted);
-  max-width: 830px;
 }
 .re-status {
   margin-top: 1.5rem;
@@ -480,4 +481,156 @@
   .re-actions button {
     flex: 1;
   }
+}
+
+.re-pipeline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+  padding-inline-start: 0;
+}
+.re-pipeline li {
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  list-style-position: inside;
+  overflow-wrap: anywhere;
+  padding: 0.8rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-alt);
+}
+#api-integration pre {
+  overflow-x: auto;
+  padding: 0.8rem;
+  background: var(--color-bg-alt);
+}
+.re-data-link {
+  display: inline-block;
+  margin-inline-end: 1rem;
+}
+#api-compare-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.8rem;
+}
+#api-compare-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+#real-estate-lab .re-hero {
+  padding: 1rem 0 0.75rem;
+}
+#real-estate-lab .re-stack {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+#real-estate-lab #overview,
+#real-estate-lab #api-summary {
+  margin-block: 0.75rem 1.5rem;
+}
+#project-profile .re-kpi,
+#api-summary-kpis .re-kpi {
+  padding: 0.65rem 0.8rem;
+}
+#project-profile .re-kpi strong,
+#api-summary-kpis .re-kpi strong {
+  font-size: 1rem;
+}
+.re-kpi-pass { border-inline-start: 3px solid var(--re-good); }
+.re-kpi-conditional { border-inline-start: 3px solid var(--re-gold); }
+.re-kpi-fail { border-inline-start: 3px solid var(--re-bad); }
+.re-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.2rem;
+  margin-block: 0.75rem;
+}
+.re-impact-paths {
+  padding-inline-start: 1.5rem;
+}
+@media (max-width: 540px) {
+  #project-profile,
+  #overview-kpis,
+  #api-summary-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  #real-estate-lab .re-hero {
+    padding-block: 0.35rem;
+  }
+  #real-estate-lab .re-hero h1 {
+    margin-block: 0.45rem 0.6rem;
+  }
+  #real-estate-lab .re-hero .re-subtitle {
+    font-size: 0.95rem;
+    line-height: 1.4;
+    margin-block: 0.45rem;
+  }
+  #real-estate-lab .re-stack {
+    line-height: 1.35;
+    margin-block: 0.35rem;
+  }
+  #real-estate-lab #overview {
+    padding-top: 0.75rem;
+  }
+  #overview .re-section-head .re-eyebrow {
+    display: none;
+  }
+  #project-profile {
+    gap: 0.5rem;
+    margin-block: 0.65rem;
+  }
+  #project-profile .re-kpi {
+    padding: 0.45rem 0.55rem;
+  }
+}
+
+.re-nav a[aria-current="location"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.re-assumption-summary {
+  position: sticky;
+  top: 4rem;
+  z-index: 4;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+#real-estate-lab .re-assumption-summary p {
+  margin-block: 0.25rem;
+  font-size: 0.875rem;
+}
+#assumption-live-kpis {
+  margin-block: 0.4rem 0;
+}
+#assumption-live-kpis .re-kpi {
+  padding: 0.5rem 0.65rem;
+}
+#assumption-live-kpis .re-kpi strong {
+  font-size: 1rem;
+}
+.re-input-group {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0.6rem 0;
+}
+.re-input-group legend {
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .re-assumption-summary { position: static; }
+  #assumption-live-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+#assumptions :is(input, select, summary) {
+  scroll-margin-top: 13rem;
+}
+@media (max-width: 720px) {
+  #assumptions :is(input, select, summary) { scroll-margin-top: 5rem; }
 }

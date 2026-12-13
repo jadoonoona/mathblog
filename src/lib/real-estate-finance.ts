@@ -731,6 +731,7 @@ export function sampleModel(
   return {
     equity_irr: r.equity_irr,
     equity_npv: r.equity_npv,
+    target_npv: npv(p.target_irr, r.rows.map((row) => row.equity_cf)),
     nominal_loss: r.invested_equity - r.distributions,
     invested_equity: r.invested_equity,
     distributions: r.distributions,
@@ -774,6 +775,17 @@ export function rankCorrelation(x: number[], y: number[]) {
   }
   return aa && bb ? ab / Math.sqrt(aa * bb) : 0;
 }
+export function empiricalTail(sortedLosses: number[], percentile: number) {
+  const count = sortedLosses.length;
+  const rank = count * percentile;
+  const boundary = Math.floor(rank / 100);
+  const fraction = rank % 100;
+  const valueAtRisk = sortedLosses[fraction === 0 ? boundary - 1 : boundary];
+  const tail = sortedLosses.slice(boundary + 1).reduce((total, loss) => total + loss, 0)
+    + sortedLosses[boundary] * (100 - fraction) / 100;
+  return { valueAtRisk, expectedShortfall: tail / (count * (100 - percentile) / 100) };
+}
+
 export function summariseSimulation(samples: Sample[], p: Assumptions) {
   const valid = samples
       .flatMap((s) => (s.equity_irr === null ? [] : [s.equity_irr]))
@@ -785,8 +797,13 @@ export function summariseSimulation(samples: Sample[], p: Assumptions) {
     samples.filter(fn).length / samples.length;
   const losses = samples
       .map((s) => Math.max(0, s.nominal_loss))
-      .sort((a, b) => a - b),
-    tail = losses.slice(-Math.max(1, Math.ceil(0.05 * samples.length)));
+      .sort((a, b) => a - b);
+  const economicLosses = samples.map((s) => -s.equity_npv).sort((a, b) => a - b);
+  const nominal95 = empiricalTail(losses, 95);
+  const nominal99 = empiricalTail(losses, 99);
+  const economic95 = empiricalTail(economicLosses, 95);
+  const economic99 = empiricalTail(economicLosses, 99);
+  const belowTarget = valid.filter((value) => value < p.target_irr).length;
   const keys = [
     "cd_shock",
     "treasury_shock",
@@ -801,6 +818,8 @@ export function summariseSimulation(samples: Sample[], p: Assumptions) {
     iterations: samples.length,
     seed: p.seed,
     undefined_irr: samples.length - valid.length,
+    valid_irr: valid.length,
+    below_target_given_valid: valid.length ? belowTarget / valid.length : null,
     mean_irr: mean,
     median_irr: quantile(valid, 0.5),
     sd_irr:
@@ -815,16 +834,21 @@ export function summariseSimulation(samples: Sample[], p: Assumptions) {
     probabilities: {
       nominal_loss: probability((s) => s.nominal_loss > 0),
       negative_npv: probability((s) => s.equity_npv < 0),
-      below_target: probability(
-        (s) => s.equity_irr !== null && s.equity_irr < p.target_irr,
-      ),
+      below_target: belowTarget / samples.length,
+      negative_target_npv: probability((s) => s.target_npv < 0),
       dscr_1: probability((s) => s.min_dscr !== null && s.min_dscr < 1),
       dscr_125: probability((s) => s.min_dscr !== null && s.min_dscr < 1.25),
       ltv_70: probability((s) => s.ltv === null || s.ltv > 0.7),
       shortfall: probability((s) => s.shortfall > 1),
     },
-    var95: quantile(losses, 0.95)!,
-    es95: tail.reduce((a, b) => a + b, 0) / tail.length,
+    var95: nominal95.valueAtRisk,
+    es95: nominal95.expectedShortfall,
+    var99: nominal99.valueAtRisk,
+    es99: nominal99.expectedShortfall,
+    economic_var95: economic95.valueAtRisk,
+    economic_es95: economic95.expectedShortfall,
+    economic_var99: economic99.valueAtRisk,
+    economic_es99: economic99.expectedShortfall,
     samples,
     drivers: keys
       .map((driver) => ({

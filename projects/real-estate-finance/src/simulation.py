@@ -4,7 +4,7 @@ import math
 from typing import Any
 import numpy as np
 from scipy.stats import spearmanr
-from .cashflow import DEFAULTS, model
+from .cashflow import DEFAULTS, model, npv
 
 
 class Random:
@@ -35,6 +35,15 @@ def bootstrap_pairs(history: list[dict[str, Any]]) -> list[list[float]]:
     return pairs
 
 
+def empirical_tail(sorted_losses: list[float], percentile: int) -> tuple[float, float]:
+    """Inverse empirical CDF and its upper-tail integral, using fractional rank weights."""
+    count = len(sorted_losses)
+    boundary, fraction = divmod(count * percentile, 100)
+    var = sorted_losses[boundary - 1 if fraction == 0 else boundary]
+    tail = sum(sorted_losses[boundary + 1:]) + sorted_losses[boundary] * (100 - fraction) / 100
+    return var, tail / (count * (100 - percentile) / 100)
+
+
 def simulate(inputs: dict[str, Any], macro: dict[str, float], history: list[dict[str, Any]]) -> dict[str, Any]:
     """Recalculate every cash flow for every draw; bounded subjective risks are independent."""
     p = DEFAULTS | inputs
@@ -58,25 +67,34 @@ def simulate(inputs: dict[str, Any], macro: dict[str, float], history: list[dict
         rate = max(0, macro["cd"] + shock[1])
         r = model(q, macro | {"cd": rate})
         samples.append({"equity_irr": r["equity_irr"], "equity_npv": r["equity_npv"],
+                        "target_npv": npv(p["target_irr"], [row["equity_cf"] for row in r["rows"]]),
                         "nominal_loss": r["invested_equity"] - r["distributions"], "invested_equity": r["invested_equity"], "distributions": r["distributions"],
                         "min_dscr": r["min_dscr"], "ltv": r["ltv"], "shortfall": r["shortfall"],
                         "cd": rate, "treasury_shock": shock[0], "cd_shock": shock[1], "growth": growth, "vacancy": vacancy,
                         "overrun": overrun, "delay": delay, "premium": premium, "exit_cap": q["exit_cap"]})
     valid = [s["equity_irr"] for s in samples if s["equity_irr"] is not None]
     probability = lambda predicate: sum(bool(predicate(s)) for s in samples) / len(samples)
-    # Positive part of nominal invested-capital loss, KRW. ES = mean worst ceil(5% * n) losses.
-    losses = sorted([max(0, s["nominal_loss"]) for s in samples])
-    tail = max(1, math.ceil(0.05 * len(samples)))
+    losses = sorted(max(0, s["nominal_loss"]) for s in samples)
+    economic_losses = sorted(-s["equity_npv"] for s in samples)
+    var95, es95 = empirical_tail(losses, 95)
+    var99, es99 = empirical_tail(losses, 99)
+    economic_var95, economic_es95 = empirical_tail(economic_losses, 95)
+    economic_var99, economic_es99 = empirical_tail(economic_losses, 99)
+    below_target = sum(value < p["target_irr"] for value in valid)
     result = {"iterations": len(samples), "seed": p["seed"], "undefined_irr": len(samples) - len(valid),
+              "valid_irr": len(valid), "below_target_given_valid": below_target / len(valid) if valid else None,
               "mean_irr": float(np.mean(valid)) if valid else None, "median_irr": float(np.median(valid)) if valid else None,
               "sd_irr": float(np.std(valid)) if valid else None,
               "percentiles": {str(k): float(np.percentile(valid, k)) if valid else None for k in (5, 25, 50, 75, 95)},
               "probabilities": {"nominal_loss": probability(lambda s: s["nominal_loss"] > 0), "negative_npv": probability(lambda s: s["equity_npv"] < 0),
-                                "below_target": probability(lambda s: s["equity_irr"] is not None and s["equity_irr"] < p["target_irr"]),
+                                "below_target": below_target / len(samples), "negative_target_npv": probability(lambda s: s["target_npv"] < 0),
                                 "dscr_1": probability(lambda s: s["min_dscr"] is not None and s["min_dscr"] < 1),
                                 "dscr_125": probability(lambda s: s["min_dscr"] is not None and s["min_dscr"] < 1.25),
                                 "ltv_70": probability(lambda s: s["ltv"] is None or s["ltv"] > 0.70), "shortfall": probability(lambda s: s["shortfall"] > 1)},
-              "var95": float(np.percentile(losses, 95)), "es95": float(np.mean(losses[-tail:])), "samples": samples}
+              "var95": var95, "es95": es95, "var99": var99, "es99": es99,
+              "economic_var95": economic_var95, "economic_es95": economic_es95,
+              "economic_var99": economic_var99, "economic_es99": economic_es99,
+              "samples": samples}
     drivers = []
     for key in ("cd_shock", "treasury_shock", "growth", "vacancy", "overrun", "delay", "premium", "exit_cap"):
         xs, ys = [s[key] for s in samples], [s["equity_npv"] for s in samples]

@@ -5,7 +5,8 @@ from unittest.mock import Mock
 import pytest
 import requests
 from src.ecos_client import EcosClient, EcosError
-from src.data_pipeline import normalise
+from src.data_pipeline import normalise, demo
+from src.cashflow import DEFAULTS, model
 from src import run
 
 
@@ -69,3 +70,53 @@ def test_api_failure_preserves_last_successful_results(tmp_path, monkeypatch):
     assert not cached['metadata']['last_attempt_ok']
     assert cached['macroeconomic_data']['mode'] == 'last-successful'
     assert macro_path.read_text() == 'unchanged'
+
+def test_http_authentication_failure_is_not_retried():
+    session = Mock(get=Mock(return_value=response({}, status=401)))
+    with pytest.raises(EcosError, match="unsuccessful HTTP"):
+        EcosClient("PRIVATE", session).rows("StatisticSearch", [])
+    assert session.get.call_count == 1
+
+
+def test_mocked_refresh_reprices_and_records_provenance(tmp_path, monkeypatch):
+    macro = demo()
+    macro["latest"]["treasury"] += 0.01
+    macro["latest"]["cd"] += 0.01
+    macro["history"][-1].update(macro["latest"])
+    macro.update(mode="live", source="Mock ECOS fixture", collection={
+        "requests": 8, "retries": 0, "missing_months": 0, "duration_seconds": 0.1,
+    })
+    monkeypatch.setattr(run, "fetch", Mock(return_value=macro))
+    monkeypatch.setattr(run, "DEFAULTS", DEFAULTS | {"iterations": 50})
+    monkeypatch.setattr("sys.argv", ["run", "--output", str(tmp_path)])
+    assert run.main() == 0
+    bundle = json.loads((tmp_path / "dashboard_data.json").read_text(encoding="utf-8"))
+    before = model(DEFAULTS, demo()["latest"])
+    fixed = DEFAULTS | {"rate_type": "fixed"}
+    assert model(fixed, macro["latest"])["senior_rate"] == model(fixed, demo()["latest"])["senior_rate"]
+    assert bundle["base_case"]["property_value"] < before["property_value"]
+    assert bundle["base_case"]["construction_interest"] > before["construction_interest"]
+    assert bundle["metadata"]["dataset_id"] == run.fingerprint(macro["history"])
+    assert bundle["metadata"]["assumptions_id"] == run.fingerprint(bundle["assumptions"])
+    assert bundle["metadata"]["api_attempt"]["status"] == "successful"
+    assert bundle["metadata"]["last_live_collection"]
+    assert bundle["metadata"]["simulation_count"] == 50
+    assert (tmp_path / "economic_history.csv").read_text(encoding="utf-8").splitlines()[0] == "date,base,treasury,cd,corporate"
+
+    macro["latest"]["treasury"] += 0.01
+    macro["history"][-1].update(macro["latest"])
+    assert run.main() == 0
+    updated = json.loads((tmp_path / "dashboard_data.json").read_text(encoding="utf-8"))
+    assert updated["previous_ecos_snapshot"]["dataset_id"] == bundle["metadata"]["dataset_id"]
+    assert updated["metadata"]["dataset_id"] != bundle["metadata"]["dataset_id"]
+    assert updated["base_case"]["property_value"] < bundle["base_case"]["property_value"]
+
+
+def test_failed_attempt_without_bundle_has_separate_status(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "fetch", Mock(side_effect=EcosError("PRIVATE")))
+    monkeypatch.setattr("sys.argv", ["run", "--output", str(tmp_path)])
+    assert run.main() == 1
+    assert not (tmp_path / "dashboard_data.json").exists()
+    status = (tmp_path / "latest_attempt.json").read_text(encoding="utf-8")
+    assert "PRIVATE" not in status
+    assert json.loads(status)["status"] == "failed"

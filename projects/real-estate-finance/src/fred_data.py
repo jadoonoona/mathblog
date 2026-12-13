@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 import re
+from time import perf_counter
 from typing import Any
 
 import pandas as pd
@@ -51,6 +52,7 @@ def year_over_year(observations: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def collect(as_of: str | None = None, client: FredClient | None = None) -> dict[str, Any]:
+    started = perf_counter()
     client = client or FredClient()
     today = pd.Timestamp(as_of or datetime.now(timezone.utc).date())
     start, end = "2010-01-01", today.strftime("%Y-%m-%d")
@@ -81,7 +83,9 @@ def collect(as_of: str | None = None, client: FredClient | None = None) -> dict[
                 if any(not -0.10 <= value <= 1 for value in frame):
                     raise FredError("FRED rate benchmark is outside validated limits")
                 rates[spec["role"]] = frame
-                metadata[spec["role"]] = meta | {"latest_observation": frame.index[-1].strftime("%Y-%m-%d")}
+                metadata[spec["role"]] = meta | {"first_observation": frame.index[0].strftime("%Y-%m-%d"),
+                                                 "latest_observation": frame.index[-1].strftime("%Y-%m-%d"),
+                                                 "observations": len(frame)}
         except FredError:
             if spec.get("role"):
                 raise
@@ -96,6 +100,10 @@ def collect(as_of: str | None = None, client: FredClient | None = None) -> dict[
             "provider": "FRED", "retrieved_at": retrieved, "requested_start": start, "requested_end": end,
             "history": records, "latest": {k: records[-1][k] for k in rates},
             "observation_date": records[-1]["date"], "series_metadata": metadata,
+            "collection": {"requests": getattr(client, "requests", None), "retries": getattr(client, "retries", None),
+                           "duration_seconds": perf_counter() - started,
+                           "missing_months": len(pd.date_range(start, today.replace(day=1) - pd.Timedelta(days=1), freq="MS")) - len(records),
+                           "configured_indicators": len(CATALOG), "collected_indicators": len(indicators)},
             "alignment": ALIGNMENT, "indicators": indicators, "unavailable": unavailable,
             "model_benchmarks": {"base": "Korean call/interbank rate (context only; not BOK policy rate)",
                                  "cd": "Korean 3-month interbank rate (borrowing-cost proxy; not verified CD 91-day)",

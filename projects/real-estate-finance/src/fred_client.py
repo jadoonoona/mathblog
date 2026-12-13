@@ -37,10 +37,13 @@ class FredClient:
             raise FredError("FRED_API_KEY is empty")
         self.session = session or requests.Session()
         self.page_size = page_size
+        self.requests = 0
+        self.retries = 0
 
     def get(self, endpoint: str, **params: Any) -> dict[str, Any]:
         for attempt in range(4):
             try:
+                self.requests += 1
                 response = self.session.get(
                     BASE_URL + endpoint,
                     params={**params, "api_key": self.key, "file_type": "json"},
@@ -57,6 +60,7 @@ class FredClient:
             except (requests.RequestException, json.JSONDecodeError):
                 if attempt == 3:
                     raise FredError("FRED request failed after four attempts") from None
+                self.retries += 1
                 time.sleep(2 ** attempt)
         raise FredError("FRED request failed")
 

@@ -23,6 +23,8 @@ class EcosClient:
             raise EcosError("BOK_ECOS_API_KEY is missing; use --demo explicitly for synthetic data")
         self.session = session or requests.Session()
         self.page_size = page_size
+        self.requests = 0
+        self.retries = 0
 
     def page(self, service: str, start: int, end: int, parts: list[str]) -> dict[str, Any]:
         """Retry transient HTTP/network failures with exponential backoff; redact all errors."""
@@ -30,6 +32,7 @@ class EcosClient:
         url = BASE_URL + "/" + "/".join(quote(str(s), safe="") for s in segments)
         for attempt in range(4):
             try:
+                self.requests += 1
                 response = self.session.get(url, timeout=(10, 40))
                 if response.status_code == 429 or response.status_code >= 500:
                     raise requests.RequestException()
@@ -51,6 +54,7 @@ class EcosClient:
             except (requests.RequestException, requests.exceptions.JSONDecodeError):
                 if attempt == 3:
                     raise EcosError("ECOS request failed after four attempts") from None
+                self.retries += 1
                 LOGGER.warning("ECOS request retry %d of 3", attempt + 1)
                 time.sleep(2 ** attempt)
         raise EcosError("ECOS request failed")

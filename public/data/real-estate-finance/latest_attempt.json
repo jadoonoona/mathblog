@@ -1,0 +1,6 @@
+{
+  "started_at": "2026-12-13T22:30:26.642215+00:00",
+  "stage": "complete",
+  "status": "skipped",
+  "reason": "Recalculated saved FRED observations; no collection attempted"
+}

@@ -1,0 +1,121 @@
+---
+import catalog from '../../projects/real-estate-finance/fred-series.json';
+import snapshot from '../../public/data/real-estate-finance/macroeconomic_data.json';
+import workflow from '../../.github/workflows/deploy.yaml?raw';
+import client from '../../projects/real-estate-finance/src/fred_client.py?raw';
+import etl from '../../projects/real-estate-finance/src/fred_data.py?raw';
+import runner from '../../projects/real-estate-finance/src/run.py?raw';
+
+const { lang, part } = Astro.props;
+const b = (english: string, korean: string) => lang === 'ko' ? korean : english;
+const repo = 'https://github.com/jadoonoona/mathblog';
+const actions = repo + '/actions/workflows/deploy.yaml';
+const base = import.meta.env.BASE_URL + 'data/real-estate-finance/';
+const schedules = [...workflow.matchAll(/cron: '([^']+)'/g)].map(([, cron]) => {
+  const [minute, hour] = cron.split(' ').map(Number);
+  const clock = (h: number) => [h, minute].map(n => String(n).padStart(2, '0')).join(':');
+  return clock(hour) + ' UTC / ' + clock((hour + 9) % 24) + ' KST';
+});
+const stages = [
+  b('GitHub Actions trigger · restore the saved snapshot', 'GitHub Actions 실행 · 저장된 스냅샷 복원'),
+  b('FRED REST API · server-side authentication and pagination', 'FRED REST API · 서버 인증 및 페이지 분할 요청'),
+  b('Python ETL · normalise, align and validate monthly rates', 'Python ETL · 월별 금리 표준화, 정렬 및 검증'),
+  b('Python valuation, financing, scenarios and Monte Carlo', 'Python 가치평가, 금융 구조, 시나리오 및 몬테카를로'),
+  b('Write JSON and CSV · run Python and browser-compatible tests', 'JSON·CSV 생성 · Python 및 브라우저 호환 테스트'),
+  b('Build and publish on GitHub Pages · recalculate in TypeScript', 'GitHub Pages 빌드·게시 · TypeScript로 재계산'),
+];
+const purposes: Record<string, [string, string, string]> = {
+  base: [b('Korean call/interbank rate', '한국 콜·은행간금리'), b('Short-term market context', '초단기 시장금리 참고'), b('Context chart; not the BOK policy rate', '참고 차트 · 한국은행 기준금리와 구분')],
+  treasury: [b('Korean government yield, 10-year', '한국 국채 10년 금리'), b('Yield + analyst property premium', '국채 10년 금리 + 분석가 가정 부동산 프리미엄'), b('Value, terminal proceeds, LTV and returns', '가치평가·매각대금·LTV·투자수익률')],
+  cd: [b('Korean interbank rate, 3-month', '한국 3개월 은행간금리'), b('Borrowing proxy + assumed loan margin', '차입비용 대용치 + 약정 마진 가정'), b('Interest, DSCR and equity cash flows; not verified CD 91-day', '이자·DSCR·자기자본 현금흐름 · 검증된 CD 91일물과 구분')],
+};
+const excerpt = (source: string, start: string, end: string) => {
+  const first = source.indexOf(start);
+  return source.slice(first, source.indexOf(end, first + start.length)).trimEnd();
+};
+const snippets = [
+  ['projects/real-estate-finance/src/fred_client.py', b('Credential-safe requests and bounded retries', '인증키를 노출하지 않는 요청과 재시도'), excerpt(client, '    def get(', '    def metadata(')],
+  ['projects/real-estate-finance/src/fred_client.py', b('Paginated observations', '관측값 페이지 분할 요청'), client.slice(client.indexOf('    def observations('))],
+  ['projects/real-estate-finance/src/fred_data.py', b('Verified model benchmarks and alignment', '모델 금리 검증 및 정렬'), excerpt(etl, '            if spec.get("role"):', '        except FredError:')],
+  ['projects/real-estate-finance/src/run.py', b('Financial model and risk outputs', '금융모델과 위험 분석 결과'), excerpt(runner, '        benchmarks =', '        model_version')],
+  ['.github/workflows/deploy.yaml', b('Scheduled and manual triggers', '예약 및 수동 실행 조건'), excerpt(workflow, 'on:', '# Builds need')],
+];
+const research = [
+  [b('How can FRED feed an automated property model?', 'FRED를 부동산 금융모델에 어떻게 자동 연동할 수 있는가?'), b('The Python pipeline verifies each configured series, aligns monthly rates and passes the latest shared month to the same engine used for the exported cases.', 'Python 파이프라인은 설정된 지표를 검증하고 월별 금리를 정렬한 뒤 최신 공통 관측월을 분석 결과 생성에 사용하는 금융모델에 전달합니다.')],
+  [b('How do rates become underwriting inputs?', '금리는 어떻게 투자심사 입력값이 되는가?'), b('The 10-year government yield feeds automatic cap rates and the 3-month interbank rate feeds floating debt. Property and loan spreads are analyst assumptions.', '국채 10년물 금리는 자동 자본환원율에, 3개월 은행간금리는 변동금리 대출에 반영됩니다. 부동산 및 대출 스프레드는 분석가 가정입니다.')],
+  [b('How can a data update affect financial feasibility?', '데이터 갱신은 사업의 재무적 타당성에 어떤 영향을 미치는가?'), b('The month comparison isolates the effect of replacing reference rates while holding project assumptions constant. The change in project NPV and debt coverage illustrates valuation and financing channels.', '월별 비교는 사업 가정을 고정해 기준 금리 변경 효과를 분리합니다. 프로젝트 NPV와 부채상환 커버리지의 변화에서 가치평가와 금융비용 경로를 확인할 수 있습니다.')],
+  [b('How does rate history inform risk analysis?', '과거 금리 데이터는 위험 분석에 어떻게 활용되는가?'), b('Monte Carlo draws paired 12-month 10-year government and 3-month interbank changes. Observed FRED history supplies the rate changes; explicit demo mode uses synthetic history.', '몬테카를로 분석은 국채 10년물와 3개월 은행간금리의 12개월 변동을 쌍으로 추출합니다. 실제 FRED 관측값에서 금리 변동을 계산하며, 명시적 데모 모드만 합성 이력을 사용합니다.')],
+  [b('What does automation improve, and where does it depend on judgment?', '자동화의 장점은 무엇이며 어떤 판단이 필요한가?'), b('The same transformations and tests run on each refresh. Release delays, data revisions, access restrictions and project-specific assumptions still require review.', '갱신마다 같은 변환과 테스트를 실행합니다. 발표 지연, 데이터 개정, 접근 제한 및 개별 사업 가정은 검토가 필요합니다.')],
+];
+---
+{part === 'status' && <section id="api-summary">
+  <h2>{b('API & Automation Status', 'API 데이터 및 자동화 현황')}</h2>
+  <p>{b('FRED · Scheduled refresh', '한국은행 FRED · 예약 갱신')} {schedules.join(' · ')}</p>
+  <div id="api-summary-kpis" aria-live="polite"></div>
+  <p><a class="re-data-link" href="#api-integration">{b('API documentation and downloads', 'API 문서 및 데이터 다운로드')}</a><a href={actions}>{b('GitHub Actions runs', 'GitHub Actions 실행 기록')}</a></p>
+</section>}
+{part === 'technical' && <>
+<section id="api-automation">
+  <h2>{b('API & Data Pipeline Status', 'API 데이터 수집 및 자동화 실행')}</h2>
+  <p>{b('FRED supplies the observed Korean market rates and supplementary Korea and US indicators. Python verifies benchmark identity, units and frequency before passing common monthly observations to the property model. GitHub Actions records collection and model validation separately from publication.', 'FRED에서 한국 시장금리와 한미 보조 경제지표를 수집합니다. Python은 모델 금리의 이름·단위·주기를 검증하고 공통 월별 관측값을 부동산 모델에 전달합니다. GitHub Actions는 데이터 수집·모델 검증과 게시 결과를 각각 기록합니다.')}</p>
+  <ol class="re-pipeline">{stages.map(stage => <li>{stage}</li>)}</ol>
+  <div id="api-status" class="re-kpis" aria-live="polite"></div>
+  <div id="api-stages"></div>
+  <p><a id="api-workflow-run" hidden>{b('Inspect this build in GitHub Actions', '이 빌드의 GitHub Actions 실행 확인')}</a></p>
+  <p>{b('A successful build does not prove a successful collection. A failed refresh keeps the previous validated snapshot. Recalculating saved observations is labelled as skipped collection, and retains the original collection time.', '빌드 성공이 데이터 수집 성공을 뜻하지는 않습니다. 갱신 실패 시 직전 유효 스냅샷을 유지합니다. 저장 관측값으로 재계산한 경우에는 수집을 건너뛴 것으로 표시하고 원래 수집 시점을 유지합니다.')}</p>
+</section>
+<section id="api-integration">
+  <h2>{b('FRED API integration and model inputs', 'FRED API 연동과 모델 입력값')}</h2>
+  <p><a href="https://fred.stlouisfed.org/docs/api/fred/">{b('Official FRED API documentation', 'FRED 공식 API 문서')}</a> · <a href="https://fred.stlouisfed.org/docs/api/fred/series_observations.html">{b('Observation request parameters', '관측값 요청 매개변수')}</a></p>
+  <p>{b('The server sends a private API key to FRED. Series IDs identify the data; observation_start and observation_end bound the requested dates, and offset and limit control pagination. The browser loads only saved public observations.', '서버는 비공개 인증키로 FRED에 요청합니다. 시계열 ID가 지표를 지정하며 observation_start·observation_end로 기간을, offset·limit으로 페이지를 지정합니다. 브라우저는 저장된 공개 관측값만 읽습니다.')}</p>
+  <div class="re-table-wrap"><table>
+    <caption>{b('Observed monthly model benchmarks', '월별 관측 모델 금리')}</caption>
+    <thead><tr>{[b('Indicator', '지표'),b('FRED series', 'FRED 시계열'),b('Series coverage', '관측 범위'),b('Model input', '모델 입력'),b('Affected outputs', '관련 결과')].map(label => <th scope="col">{label}</th>)}</tr></thead>
+    <tbody>{catalog.filter(spec => spec.role).map(spec => {
+      const details = purposes[spec.role!];
+      return <tr><th scope="row">{details[0]}</th><td><a href={'https://fred.stlouisfed.org/series/'+spec.id}>{spec.id}</a><br />{b('Percent → decimal', '% → 소수')}</td><td data-api-series={spec.role}>{b('Loading saved coverage…', '저장 관측 범위 불러오는 중…')}</td><td>{details[1]}</td><td>{details[2]}</td></tr>;
+    })}</tbody>
+  </table></div>
+  <p>{b('No Korean AA-minus corporate credit spread is fabricated. Optional indicators retain their native frequencies and do not automatically set property rents, vacancy or risk assumptions.', '한국 AA− 회사채 신용 스프레드를 임의 생성하지 않습니다. 보조 지표는 원래 주기를 유지하고 임대료·공실률·위험 가정을 자동으로 결정하지 않습니다.')}</p>
+  <details class="re-controls"><summary>{b('Observed snapshot example', '수집한 스냅샷 예시')}</summary>
+    <pre><code>{JSON.stringify({provider: snapshot.provider, observation_date: snapshot.observation_date, latest: snapshot.latest}, null, 2)}</code></pre>
+  </details>
+  <p><a class="re-data-link" href={base+'economic_history.csv'} download>{b('Aligned model rate CSV', '모델 금리 CSV')}</a><a class="re-data-link" href={base+'fred_observations.csv'} download>{b('All FRED observations CSV', '전체 FRED 관측값 CSV')}</a><a class="re-data-link" href={base+'dashboard_data.json'} download>{b('Complete validated bundle', '검증된 전체 데이터')}</a><a href={base+'latest_attempt.json'}>{b('Latest pipeline attempt', '최근 파이프라인 시도')}</a></p>
+  <details class="re-controls"><summary>{b('Collection and model implementation', '수집·모델 구현 코드')}</summary>{snippets.map(([path,title,code]) => <div><h3>{title}</h3><p><a href={repo+'/blob/main/'+path}>{path}</a></p><pre><code>{code}</code></pre></div>)}</details>
+</section>
+</>}
+{part === 'impact' && <section id="api-impact">
+  <h2>{b('How API Data Affects Real Estate Investment Results', 'API 경제지표 변화가 투자 분석 결과에 미치는 영향')}</h2>
+  <p>{b('Select a month to compare with the latest saved month under the same current project assumptions. If you enter rate overrides, the second column becomes a hypothetical scenario. Browser inputs do not send FRED requests.', '비교할 관측월을 선택하면 현재 사업 가정을 고정한 상태로 최신 관측월과 비교합니다. 금리 가정을 입력하면 비교 열은 가상 시나리오로 전환됩니다. 브라우저 입력은 FRED에 요청을 보내지 않습니다.')}</p>
+  <ul class="re-impact-paths">
+    <li>{b('10-year government yield + assumed property spread → automatic cap rates → value, LTV and returns.', '국채 10년물 금리 + 부동산 스프레드 가정 → 자동 자본환원율 → 가치, LTV 및 투자수익률')}</li>
+    <li>{b('3-month interbank rate + assumed loan margin → floating interest → DSCR, equity cash flow and IRR.', '3개월 은행간금리 + 대출 가산금리 가정 → 변동 대출금리 → DSCR, 자기자본 현금흐름 및 IRR')}</li>
+    <li>{b('Paired 10-year government and 3-month interbank history → simulated rate shocks → loss probability, VaR and expected shortfall. Call/interbank rates provide context; Korean corporate yields are unavailable.', '국채 10년물·3개월 은행간금리 이력 → 금리 충격 시뮬레이션 → 손실 확률, VaR 및 기대손실. 콜·은행간금리는 참고 지표이며 한국 회사채 금리는 포함하지 않았습니다.')}</li>
+  </ul>
+  <form id="api-compare-form" class="re-grid">
+    <label>{b('Comparison month','비교 관측월')} <select id="api-month" disabled></select></label>
+    <label>{b('10-year government override (%)','가상 국채 10년물 금리 (%)')} <input id="api-treasury" type="number" step="any" /></label>
+    <label>{b('3-month interbank override (%)','가상 3개월 은행간금리 (%)')} <input id="api-cd" type="number" step="any" /></label>
+    <label>{b('Property spread override (%)','가상 부동산 스프레드 (%)')} <input id="api-premium" type="number" step="any" /></label>
+    <label>{b('Loan margin override (%)','가상 대출 가산금리 (%)')} <input id="api-margin" type="number" step="any" /></label>
+    <button id="api-compare-risk" type="button" disabled>{b("Compare downside risk", "하방 위험 비교")}</button>
+    <button type="reset">{b('Restore saved benchmarks','저장 기준금리 복원')}</button>
+  </form>
+  <p id="api-comparison-note" aria-live="polite"></p>
+  <div id="api-comparison"></div>
+  <div id="api-risk-comparison" aria-live="polite"></div>
+  <p>{b('Risk comparisons use the same seed and run count. Each side calibrates rate shocks using only its saved history up to its comparison month. Different calibration windows can produce different rate shocks.', '위험 비교에는 동일한 난수 시드와 실행 횟수를 적용합니다. 금리 충격은 각 비교 시점까지의 저장 이력으로 추정합니다. 추정 기간이 다르면 금리 충격도 달라질 수 있습니다.')}</p>
+  <p>{b('The retrospective holds underwriting assumptions constant. The snapshot does not contain release vintages, so the charts are illustrative counterfactuals rather than a real-time backtest or historical transaction values.', '과거 비교에서는 투자심사 가정을 고정합니다. 스냅샷에는 최초 발표 시점별 데이터가 없으므로 차트는 가상의 모형 결과이며 실시간 백테스트나 과거 거래 가격이 아닙니다.')}</p>
+  <div class="re-two"><div id="api-history-npv" class="re-chart"></div><div id="api-history-rates" class="re-chart"></div></div>
+</section>}
+{part === 'research' && <section id="api-findings">
+  <h2>{b('Why API-Based Automation Matters', 'API 기반 금융 모델링 자동화의 필요성과 효과')}</h2>
+  <div class="re-table-wrap"><table><thead><tr><th>{b('Process','단계')}</th><th>{b('Manual','수동')}</th><th>{b('Automated','자동')}</th></tr></thead><tbody>
+    <tr><th scope="row">{b('Collection and preparation','수집 및 가공')}</th><td>{b('Download and edit spreadsheets','스프레드시트 다운로드·편집')}</td><td>{b('Scheduled API requests and Python ETL','예약 API 요청과 Python ETL')}</td></tr>
+    <tr><th scope="row">{b('Analysis and validation','분석 및 검증')}</th><td>{b('Replace inputs and reconcile models manually','입력 교체 및 수동 검증')}</td><td>{b('Rerun the same model, scenarios and tests','동일 모델·시나리오·테스트 재실행')}</td></tr>
+    <tr><th scope="row">{b('Publication and reproducibility','게시 및 재현성')}</th><td>{b('Upload files and maintain separate copies','파일 업로드 및 사본 관리')}</td><td>{b('Publish JSON and CSV identified by dataset and assumptions hashes','데이터셋·가정 해시가 포함된 JSON 및 CSV 게시')}</td></tr>
+  </tbody></table></div>
+  <h3>{b('Research questions and findings', '연구 질문 및 결과')}</h3>
+    <ol>{research.map(([question, answer]) => <li><strong>{question}</strong><p>{answer}</p></li>)}</ol>
+  <p><a class="re-data-link" href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule">{b('GitHub Actions schedule documentation', 'GitHub Actions 예약 실행 문서')}</a><a href={repo+'/blob/main/projects/real-estate-finance/README.md'}>{b('Project methodology and references', '프로젝트 분석 방법 및 참고 문헌')}</a></p>
+</section>}

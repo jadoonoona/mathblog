@@ -1,8 +1,23 @@
 {
   "schema_version": 2,
   "provider": "FRED",
-  "pipeline_updated": "2026-12-13T22:10:42.720290+00:00",
+  "pipeline_updated": "2026-12-13T22:30:27.969989+00:00",
   "last_attempt_ok": true,
   "mode": "live",
-  "observation_date": "2026-10-01"
+  "observation_date": "2026-10-01",
+  "api_attempt": {
+    "started_at": "2026-12-13T22:30:26.642215+00:00",
+    "stage": "complete",
+    "status": "skipped",
+    "reason": "Recalculated saved FRED observations; no collection attempted"
+  },
+  "last_live_collection": "2026-12-13T22:10:23.308294+00:00",
+  "dataset_id": "502fdb4e72130fd5d487389059260623d5c8a4ebda4760ea201cd4a241db6dc2",
+  "assumptions_id": "7a780575f2a36479be00df8b63b2312596fffbcc0f40a985ced47899d2fc1810",
+  "model_version": "80bcbd53719eeda84adead6fe030bdb870a94efa79fd0793b323e8d77b5d392f",
+  "seed": 42,
+  "workflow_run_id": null,
+  "scenarios_completed": 4,
+  "simulation_count": 5000,
+  "model_validation": "sources_and_uses_reconciled"
 }

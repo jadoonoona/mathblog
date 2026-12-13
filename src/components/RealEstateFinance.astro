@@ -1,48 +1,85 @@
 ---
 import FredMacroOverview from './FredMacroOverview.astro';
+import RealEstateAutomation from './RealEstateAutomation.astro';
 import {defaults} from '../lib/real-estate-finance';
-import {controlGroups} from '../lib/real-estate-controls';
+import {controlGroups, localiseFinanceField} from '../lib/real-estate-controls';
 import '../styles/real-estate-finance.css';
 import {createTranslator, type FinanceLanguage} from '../lib/real-estate-i18n';
 const {lang = 'en'} = Astro.props as {lang?: FinanceLanguage};
 const t = createTranslator(lang);
 const base=import.meta.env.BASE_URL;
-const sections=[['overview','Overview'],['macro','Macro environment'],['assumptions','Assumptions'],['valuation','Asset valuation'],['capital','Capital structure'],['feasibility','Development'],['risk','Risk analytics'],['decision','Investment decision'],['methodology','Methodology']];
+const sections=[['overview','Overview'],['assumptions','Assumptions'],['macro','Macro environment'],['api-impact','API impact'],['valuation','Asset valuation'],['capital','Capital structure'],['feasibility','Development'],['risk','Risk analytics'],['decision','Investment decision'],['api-findings','Methodology'],['api-summary','API pipeline']];
+const basicKeys = new Set([
+  'land_cost','construction_cost','rentable_area','construction_years','holding_years',
+  'monthly_rent','vacancy','rental_growth','opex_ratio','ltc','senior_spread',
+  'fixed_rate','mezz_ltc','going_cap','exit_cap','equity_discount','target_irr',
+]);
+const fieldsByLevel = (basic: boolean) => controlGroups.map(group => ({
+  ...group,
+  fields: group.fields.filter(field => basicKeys.has(field.key) === basic)
+    .map(field => localiseFinanceField(field, lang)),
+})).filter(group => group.fields.length);
+const inputGroups = [fieldsByLevel(true), fieldsByLevel(false)];
+
 ---
 <div id="real-estate-lab" data-lang={lang} data-bundle={`${base}data/real-estate-finance/dashboard_data.json`}>
  <a class="re-back" href={`${base}${lang === 'ko' ? 'ko/' : ''}projects/finance/`}>{t("Finance / Financial modelling for real estate")}</a>
  <header class="re-hero">
   <div class="re-eyebrow">{t("SEOUL · HYPOTHETICAL OFFICE DEVELOPMENT")}</div>
-  <h1>{t("Korea Real Estate Finance")}<br /><span>{t("& Risk Analytics")}</span></h1>
-  <p class="re-subtitle">{t("Macroeconomic-driven property valuation, development feasibility and investment risk simulation.")}</p>
-  <p>{t("Property valuation and financing scenarios using FRED Korean market rates, with additional Korea and US macroeconomic indicators.")}</p>
-  <div class="re-status" id="data-status" role="status">{t("Loading validated model data…")}</div>
+  <h1>{lang === "ko" ? "FRED API 기반 부동산 금융 모델링 및 투자 위험 분석 자동화 시스템" : "API-Driven Real Estate Financial Modelling and Automated Investment Risk Analytics"}</h1>
+  <p class="re-subtitle">{t("An interactive model linking FRED Korean market rates to Seoul office valuation, financing, feasibility and investment risk.")}</p>
+  <p class="re-stack">FRED API · Python · TypeScript · GitHub Actions · GitHub Pages · Monte Carlo</p>
+
  </header>
- <nav class="re-nav" aria-label={t("Analytics sections")}>{sections.map(([id,title])=><a href={`#${id}`}>{t(title)}</a>)}</nav>
+
  <noscript><p class="re-notice">{t("Enable JavaScript to edit assumptions and run financial models. Validated research outputs remain available in")}<a href={`${base}data/real-estate-finance/cashflows.csv`}>{t("the cash flow CSV")}</a>.</p></noscript>
  <div id="model-error" class="re-notice re-error" role="alert" hidden></div>
+
+ <nav class="re-nav" aria-label={t("Analytics sections")}>{sections.map(([id,title])=><a href={`#${id}`}>{t(title)}</a>)}</nav>
  <section id="overview"><div class="re-section-head"><div><p class="re-eyebrow">{t("DEVELOPMENT UNDERWRITING")}</p><h2>{t("Investment overview")}</h2></div><span class="re-unit">{t("All monetary results in KRW billions")}</span></div>
+  <p id="overview-data-mode" class="re-notice" role="status">{t("Loading saved analysis status…")}</p>
+  <div class="re-quick-links"><a href="#assumptions">{t("Adjust project assumptions")}</a><a href="#api-summary">{t("View API and automation details")}</a></div>
+  <div id="project-profile"></div>
   <div id="overview-kpis" class="re-kpis" aria-live="polite"></div>
-  <p class="re-notice">{t("Illustrative property assumptions. The status above identifies FRED observations, saved observations or synthetic demo data. Model results are educational scenarios.")}</p>
+  <div id="overview-feasibility" aria-live="polite"></div>
   <div id="model-warnings" class="re-muted"></div>
+  <details class="re-controls"><summary>{t("Annual equity cash flow")}</summary><div id="overview-cashflow" class="re-chart"></div></details>
  </section>
- <section id="macro"><h2>{t("Macroeconomic environment")}</h2><div id="macro-kpis" class="re-kpis"></div><div id="macro-chart" class="re-chart"></div><div id="spread-chart" class="re-chart"></div><p id="macro-detail" class="re-muted"></p><p>{t("Economic source:")}<a href="https://fred.stlouisfed.org/docs/api/fred/" target="_blank" rel="noreferrer">{t("FRED economic data")}</a>{t(". The model uses Korean monthly call/interbank, 3-month interbank and 10-year government rates. These differ from the BOK policy rate, CD 91-day and 3-year Treasury rates. Demo histories are synthetic.")}</p></section>
- <FredMacroOverview lang={lang} />
- <section id="assumptions"><div class="re-section-head"><div><p class="re-eyebrow">{t("YOUR UNDERWRITING CASE")}</p><h2>{t("Project assumptions")}</h2></div><div class="re-actions"><button id="reset-assumptions" type="button">{t("Reset defaults")}</button><button id="download-assumptions" type="button">{t("Download assumptions")}</button></div></div>
- <p class="re-muted">{t("Change an input to recalculate the full model, scenarios, sensitivities and financing search. Rates are percentages; spreads are percentage points. Space is rentable area, separate from optional site area. Simulation results require an explicit rerun.")}</p>
+
+
+ <section id="assumptions"><div class="re-section-head"><div><p class="re-eyebrow">{t("YOUR UNDERWRITING CASE")}</p><h2>{t("Project assumptions")}</h2></div><div class="re-actions"><button id="reset-assumptions" type="button">{t("Reset to default assumptions")}</button><button id="download-assumptions" type="button">{t("Download assumptions")}</button></div></div>
+ <p>{t("Change rent, vacancy, construction costs, financing and valuation assumptions to recalculate investment results and feasibility. Run Monte Carlo again after editing assumptions.")}</p>
+ <aside class="re-assumption-summary" aria-label={t("Calculated using the current project assumptions")}>
+  <div class="re-section-head"><strong>{t("Calculated using the current project assumptions")}</strong><a href="#overview">{t("Back to investment overview")}</a></div>
+  <p id="assumption-state" role="status">{t("Loading saved analysis status…")}</p>
+  <div id="assumption-live-kpis" aria-live="polite"></div>
+ </aside>
  <form id="assumption-form" novalidate>
- {controlGroups.map((group,index)=><details class="re-controls" open={index===0}><summary>{t(group.title)}</summary><div class="re-fields">{group.fields.map(field=><label>{t(field.label)}<span class="re-input-wrap"><input name={field.key} type="number" value={Number((Number(defaults[field.key])/field.scale).toPrecision(12))} step={field.step} min={field.min} max={field.max} data-scale={field.scale} /><span>{t(field.unit)}</span></span></label>)}</div></details>)}
- <details class="re-controls"><summary>{t("Debt conventions & draw schedule")}</summary><div class="re-fields">
+ <h3>{t("Basic assumptions")}</h3>
+ {inputGroups.map((groups, index) => {
+   const fields = groups.map(group => <fieldset class="re-input-group"><legend>{t(group.title)}</legend><div class="re-fields">{group.fields.map(field =>
+     <label>{t(field.label)}<span class="re-input-wrap"><input name={field.key} type="number" value={Number((Number(defaults[field.key])/field.scale).toPrecision(12))} step={field.step} min={field.min} max={field.max} data-scale={field.scale} /><span>{t(field.unit)}</span></span></label>
+   )}</div></fieldset>);
+   return index === 0 ? fields : <details class="re-controls" id="advanced-assumptions">
+     <summary>{t("Advanced assumptions")} <strong id="advanced-changed" hidden>{t("Modified")}</strong></summary>{fields}
+   </details>;
+ })}
+ <details class="re-controls" id="advanced-debt"><summary>{t("Debt conventions & draw schedule")} <strong id="debt-changed" hidden>{t("Modified")}</strong></summary><div class="re-fields">
  <label>{t("Interest rate convention")}<select name="rate_type"><option value="floating">{t("Floating: 3-month interbank proxy + margin")}</option><option value="fixed">{t("Fixed: user-specified rate")}</option></select></label>
  <label>{t("Repayment convention")}<select name="repayment"><option value="interest-only">{t("Interest only + exit balloon")}</option><option value="amortising">{t("Straight-line annual amortisation")}</option></select></label>
  <label>{t("Construction interest funding")}<select name="capitalise_interest"><option value="false">{t("Additional equity")}</option><option value="true">{t("Capitalised into debt")}</option></select></label>
  <label>{t("Annual construction draw weights")}<input name="construction_draws" type="text" value="0.5, 0.5" /><span class="re-muted">{t("One weight per construction year; normalised to 100%. Delay years accrue interest without expenditure.")}</span></label>
- </div></details></form></section>
+ </div></details><div id="assumption-error" role="alert"></div></form></section>
+ <section id="macro"><h2>{t("Macroeconomic environment")}</h2><div id="macro-kpis" class="re-kpis"></div><div id="macro-chart" class="re-chart"></div><div id="spread-chart" class="re-chart"></div><p id="macro-detail" class="re-muted"></p><p>{t("Economic source:")}<a href="https://fred.stlouisfed.org/docs/api/fred/" target="_blank" rel="noreferrer">{t("FRED economic data")}</a>{t(". The model uses Korean monthly call/interbank, 3-month interbank and 10-year government rates. These differ from the BOK policy rate, CD 91-day and 3-year Treasury rates. Demo histories are synthetic.")}</p></section>
+ <FredMacroOverview lang={lang} />
+ <RealEstateAutomation lang={lang} part="impact" />
  <section id="valuation"><h2>{t("Asset valuation")}</h2><p>{t("Direct capitalisation uses first-year stabilised NOI. The automatic cap rate equals 10-year government yield plus the property premium: an illustrative relationship, not an empirically calibrated market valuation.")}</p><div id="valuation-kpis" class="re-kpis"></div><div class="re-two"><div id="noi-table"></div><div id="cap-chart" class="re-chart"></div></div><div id="property-chart" class="re-chart"></div></section>
  <section id="capital"><h2>{t("Capital structure")}</h2><div id="debt-kpis" class="re-kpis"></div><div class="re-two"><div id="sources-uses"></div><div id="funding-chart" class="re-chart"></div></div><div id="debt-chart" class="re-chart"></div><div class="re-two"><div id="interest-chart" class="re-chart"></div><div id="dscr-chart" class="re-chart"></div></div>
- <h3>{t("Financing optimisation")}</h3><p>{t("Evaluate senior LTC from 0% to 85%, subject to combined debt ≤95%, using the configured increment. Each structure is recalculated against every return and financing constraint. The mezzanine percentage stays fixed.")}</p><div id="optimisation-results"></div><div id="ltc-irr-chart" class="re-chart"></div><div id="ltc-dscr-chart" class="re-chart"></div></section>
+</section>
  <section id="feasibility"><div class="re-section-head"><h2>{t("Development feasibility")}</h2><button id="export-cashflows" type="button">{t("Export cash flows CSV")}</button></div><div id="timeline" class="re-timeline"></div><div id="feasibility-kpis" class="re-kpis"></div><div id="cashflow-table"></div><div id="cumulative-chart" class="re-chart"></div><div id="break-even" class="re-kpis"></div></section>
- <section id="risk"><h2>{t("Risk analytics")}</h2><h3>{t("Scenario comparison")}</h3><p>{t("Shocks are modelling assumptions, not economic forecasts. Current base reflects edited inputs; Upside and Stress use the specified 5% / 18% vacancy and 3% / 0% growth. Rate shocks also shift explicit cap-rate overrides. Fixed borrowing rates stay fixed.")}</p>
+ <section id="optimisation"> <h2>{t("Financing optimisation")}</h2><p>{t("Evaluate senior LTC from 0% to 85%, subject to combined debt ≤95%, using the configured increment. Each structure is recalculated against every return and financing constraint. The mezzanine percentage stays fixed.")}</p><div id="optimisation-results"></div><div id="ltc-irr-chart" class="re-chart"></div><div id="ltc-dscr-chart" class="re-chart"></div></section>
+ <section id="residual-land"><h2>{t("Residual land value")}</h2><div id="land-kpis" class="re-kpis"></div><p id="land-method" class="re-muted"></p></section>
+ <section id="scenarios"><h2>{t("Scenarios and sensitivities")}</h2><h3>{t("Scenario comparison")}</h3><p>{t("Shocks are modelling assumptions, not economic forecasts. Current base reflects edited inputs; Upside and Stress use the specified 5% / 18% vacancy and 3% / 0% growth. Rate shocks also shift explicit cap-rate overrides. Fixed borrowing rates stay fixed.")}</p>
  <details class="re-controls"><summary>{t("Add a custom scenario")}</summary><form id="scenario-form"><div class="re-fields">
  <label>{t("Scenario name")}<input name="name" value={t("Custom case")} maxlength="60" required /></label>
  <label>{t("10-year government shock (pp)")}<input name="treasury" type="number" value="0.5" step="0.1" required /></label>
@@ -55,20 +92,25 @@ const sections=[['overview','Overview'],['macro','Macro environment'],['assumpti
  </div><button type="submit">{t("Add scenario")}</button><button id="clear-scenarios" type="button">{t("Clear custom scenarios")}</button><p id="scenario-error" role="alert"></p></form></details>
  <div id="scenario-table"></div><div id="scenario-chart" class="re-chart"></div>
  <h3>{t("Two-variable sensitivity analysis")}</h3><p class="re-muted">{t("Outlined cells mark the current case. Cells provide exact values on hover or keyboard focus. Monetary values are KRW bn; return and rate axes use %. Construction overrun sensitivity changes construction costs only.")}</p><div id="heatmaps" class="re-heatmaps"></div>
- <div class="re-section-head"><div><h3>{t("Monte Carlo simulation")}</h3><p id="simulation-status" role="status">{t("Loading saved run…")}</p></div><div class="re-actions"><button id="run-simulation" class="re-primary" type="button">{t("Run simulation")}</button><button id="export-simulation" type="button" disabled>{t("Export simulation JSON")}</button></div></div>
+ </section>
+ <section id="risk"><div class="re-section-head"><div><h2>{t("Monte Carlo and investment risk")}</h2><p id="simulation-status" role="status">{t("Loading saved run…")}</p></div><div class="re-actions"><button id="run-simulation" class="re-primary" type="button">{t("Run simulation")}</button><button id="export-simulation" type="button" disabled>{t("Export simulation JSON")}</button></div></div>
  <progress id="simulation-progress" max="5000" value="0" hidden aria-label={t("Monte Carlo simulation progress")}></progress>
  <p class="re-muted">{t("Jointly bootstrap historical 12-month 10-year government and 3-month interbank rate changes once per scenario, then hold those shocks constant for its entire life. This is a single-period bootstrap, not a stochastic term structure. In demo mode, the rate changes are synthetic. Subjective risks use independent bounded distributions. Probabilities below are model-implied estimates.")}</p>
  <div id="simulation-results"></div><div class="re-two"><div id="irr-histogram" class="re-chart"></div><div id="npv-histogram" class="re-chart"></div></div><div class="re-two"><div id="cdf-chart" class="re-chart"></div><div id="scatter-chart" class="re-chart"></div></div><div id="box-chart" class="re-chart"></div><div class="re-two"><div id="percentile-table"></div><div id="risk-drivers"></div></div>
  </section>
- <section id="decision"><h2>{t("Investment decision")}</h2><div id="decision-summary" aria-live="polite"></div><div id="land-kpis" class="re-kpis"></div><p id="land-method" class="re-muted"></p><div id="constraint-table"></div><p>{t("Pass means all hard constraints are met. Conditional means all pass but DSCR is less than 0.10x above its minimum or LTV is within 5 percentage points of its maximum. Fail means at least one hard constraint is violated. This is rule-based educational analysis.")}</p></section>
+ <section id="decision"><h2>{t("Investment decision")}</h2><div id="decision-summary" aria-live="polite"></div><div id="constraint-table"></div><p>{t("Pass means all hard constraints are met. Conditional means all pass but DSCR is less than 0.10x above its minimum or LTV is within 5 percentage points of its maximum. Fail means at least one hard constraint is violated. This is rule-based educational analysis.")}</p></section>
+ <RealEstateAutomation lang={lang} part="research" />
  <section id="methodology"><h2>{t("Methodology & model limitations")}</h2>
+ <h3>{t("Model validation")}</h3><p id="model-validation-note"></p>
  <div class="re-two"><div><h3>{t("Cash flow conventions")}</h3><p>{t("All calculations use KRW and annual periods. Acquisition, base-facility financing fees and a non-interest-bearing reserve occur at time zero. Construction spending and cash flows are recorded at year-end. Construction interest uses opening balances plus half of that year's new draw; previously capitalised interest accrues in subsequent years. Delay years incur interest without new development expenditure.")}</p><p>{t("Eligible costs include land, construction, other costs and contingency. Senior and mezzanine base commitments equal their LTC percentages of eligible costs. Construction interest is either paid by equity or added to the relevant loan balance without a circular calculation. The reserve is funded by equity and returned at exit; it is not assumed to pay debt service during operations.")}</p><p>{t("Operations start after construction and delay. First operating-year rent equals today's input; growth starts in operating year two. Parking and other revenue grow at the same rate. NOI excludes capital expenditure, leasing costs and financing. Annual capex and leasing costs are constant nominal amounts. DSCR = NOI / (interest + scheduled principal), before the exit balloon. Amortisation is straight-line from completion balances. There is no automatic cash sweep or limited-liability cap: investors fund negative equity cash flows.")}</p></div>
  <div><h3>{t("Valuation & return definitions")}</h3><p>{t("Direct cap value = first operating-year NOI / going-in cap. Terminal gross value = NOI in the year after exit / exit cap. DCF at completion discounts operating cash flows and net sale proceeds to completion; present property DCF discounts that value to time zero. Project NPV also includes land and development spending. Unlevered cash flows exclude debt, financing fees, interest and the reserve.")}</p><p>{t("Equity cash flows include draws, fees, equity-funded interest, debt service, exit principal and reserve release. Cash-on-cash uses first operating-year cash available after scheduled debt service divided by all actual equity contributions. Equity multiple and profit on equity include additional operating deficits in invested capital. Development profit/margin compare completion direct-cap value with eligible costs, excluding finance. Return on cost = first-year NOI / eligible costs.")}</p><p>{t("Break-even rent and occupancy cover first-year debt service, capex and leasing costs. Break-even exit cap gives zero equity NPV at the target IRR, with every other input fixed. These operating thresholds differ from acquisition feasibility. Undefined or ambiguous IRRs are excluded from IRR statistics and counted separately.")}</p></div></div>
- <details class="re-controls"><summary>{t("Risk distributions, optimisation and residual land methodology")}</summary><p>{t("Rental growth: clipped normal, −15% to +15%. Vacancy: clipped normal, 0% to 100%. Construction and other cost overrun: clipped normal, 0% to 100%. Delay: Bernoulli, one extra year. Property premium: clipped normal, 0.1% to 15%. Exit cap noise: normal, with final cap floored at 0.5%. 3-month interbank benchmarks are floored at zero. These are winsorised distributions with boundary mass, not rejection-sampled truncated normals. Means, standard deviations and delay probability are subjective editable inputs.")}</p><p>{t("Paired rate shocks preserve empirical 10-year government/3-month interbank dependence. Other draws are independent, except the same sampled property premium enters both cap rates. No additional economic correlations are calibrated. Fixed-rate debt ignores 3-month interbank shocks in its borrowing cost. The historical (or synthetic demo) joint sample of 12-month changes is the only estimated risk input.")}</p><p>{t("Nominal capital loss means distributions fall below all actual equity contributions. Negative NPV means failing the equity discount-rate hurdle and can occur with a nominal profit. VaR95 is the 95th percentile of max(invested capital − distributions, 0), in KRW. ES95 is the mean worst ceil(5% × simulations) of the same loss variable. IRR below target counts defined IRRs only in its numerator, using all simulations in its denominator; undefined cases are disclosed. Rank sensitivities are Spearman correlations against equity NPV, not additive causal contributions.")}</p><p>{t("Optimisation tests every grid point against minimum DSCR, maximum LTV, target IRR and no exit shortfall. Objectives are selected independently; ties prefer lower senior LTC. Residual land checks all constraint margins over 101 prices, doubles its bracket up to 15 times, then bisects if sampled margins are non-increasing. Otherwise it reports a grid estimate and its resolution. A sampled monotonicity check is not a mathematical proof; feasible islands between grid points may be missed. No feasible solution is reported explicitly.")}</p></details>
+ <details class="re-controls"><summary>{t("Risk distributions, optimisation and residual land methodology")}</summary><p>{t("Rental growth: clipped normal, −15% to +15%. Vacancy: clipped normal, 0% to 100%. Construction and other cost overrun: clipped normal, 0% to 100%. Delay: Bernoulli, one extra year. Property premium: clipped normal, 0.1% to 15%. Exit cap noise: normal, with final cap floored at 0.5%. 3-month interbank benchmarks are floored at zero. These are winsorised distributions with boundary mass, not rejection-sampled truncated normals. Means, standard deviations and delay probability are subjective editable inputs.")}</p><p>{t("Paired rate shocks preserve empirical 10-year government/3-month interbank dependence. Other draws are independent, except the same sampled property premium enters both cap rates. No additional economic correlations are calibrated. Fixed-rate debt ignores 3-month interbank shocks in its borrowing cost. The historical (or synthetic demo) joint sample of 12-month changes is the only estimated risk input.")}</p><p>{t("Negative NPV can occur with a nominal profit. Nominal loss is max(contributions − distributions, 0). Signed economic loss is −equity NPV at the equity discount rate. VaR is the inverse empirical quantile and expected shortfall averages the upper tail with fractional weighting at its boundary. Both measure project-horizon risk in KRW. Target-rate NPV covers every simulation, including paths with undefined IRR. Rank sensitivities are Spearman correlations against equity NPV.")}</p><p>{t("Optimisation tests every grid point against minimum DSCR, maximum LTV, target IRR and no exit shortfall. Objectives are selected independently; ties prefer lower senior LTC. Residual land checks all constraint margins over 101 prices, doubles its bracket up to 15 times, then bisects if sampled margins are non-increasing. Otherwise it reports a grid estimate and its resolution. A sampled monotonicity check is not a mathematical proof; feasible islands between grid points may be missed. No feasible solution is reported explicitly.")}</p></details>
  <p>{t("Hypothetical office assumptions are not externally verified Seoul market estimates. Government yields do not fully determine property cap rates. Credit spreads are illustrative. Historical rate changes do not guarantee future outcomes. Model-implied probabilities depend on the selected distributions, time period and financing conventions. Taxes, legal and regulatory requirements, detailed leases, VAT, refinancing, transaction-specific fees, construction progress certification and intra-year liquidity are not fully captured.")}</p>
  <p>{t("FRED benchmark identity, frequency and percentage units are validated before use. At least 120 common monthly observations are required, with no interpolation. A failed refresh preserves the last successful data. Korean AA-minus corporate yields and credit spreads are unavailable. Additional macro indicators retain their own frequencies and observation dates and do not automatically change property assumptions.")}</p>
  <p><a href={`${base}data/real-estate-finance/macroeconomic_data.json`} download>{t("Economic data & metadata JSON")}</a> · <a href={`${base}data/real-estate-finance/base_case.json`} download>{t("Saved Python base case JSON")}</a> · <a href="https://fred.stlouisfed.org/docs/api/fred/" target="_blank" rel="noreferrer">{t("Official FRED documentation")}</a></p>
  </section>
+ <RealEstateAutomation lang={lang} part="status" />
+ <RealEstateAutomation lang={lang} part="technical" />
 </div>
 <script>import '../scripts/real-estate-finance';</script>
 

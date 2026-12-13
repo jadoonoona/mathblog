@@ -1,3 +1,4 @@
+import { financeMoneyScale } from "../lib/real-estate-controls";
 import {
   createTranslator,
   translateModelError,
@@ -24,8 +25,10 @@ if (root) initialise(root);
 async function initialise(root: HTMLElement) {
   const lang: FinanceLanguage = root.dataset.lang === "ko" ? "ko" : "en";
   const ko = lang === "ko";
+  let refreshApiComparison = () => {};
   const t = createTranslator(lang);
   const locale = ko ? "ko-KR" : "en-GB";
+  const moneyScale = financeMoneyScale(lang);
   const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
     root.querySelector<T>(`#${id}`)!;
   const esc = (v: unknown) =>
@@ -48,7 +51,7 @@ async function initialise(root: HTMLElement) {
           maximumFractionDigits: d,
         });
   const bn = (v: number | null | undefined) =>
-      v == null ? t("N/A") : number(v / 1e9),
+      v == null ? t("N/A") : number(v / moneyScale),
     pct = (v: number | null | undefined) =>
       v == null ? t("N/A") : `${number(v * 100)}%`,
     times = (v: number | null | undefined) =>
@@ -196,6 +199,7 @@ async function initialise(root: HTMLElement) {
     m: Macro,
     history: Observation[] = [],
     r: Result,
+    defaultResult: Result,
     simulation: Simulation | null = null,
     revision = 0,
     valid = false,
@@ -286,48 +290,82 @@ async function initialise(root: HTMLElement) {
       pct,
     );
   }
-  function render() {
-    r = model(p, m);
-    valid = true;
-    kpis("overview-kpis", [
-      [
-        t("Property value"),
-        bn(r.property_value),
-        t("Stabilised, at completion"),
-      ],
-      [
-        t("Total development cost"),
-        bn(r.total_cost),
-        t("Includes financing & reserve"),
-      ],
-      [t("Project IRR"), pct(r.project_irr), t("Unlevered")],
-      [t("Equity IRR"), pct(r.equity_irr), t("After financing")],
-      [
-        t("Equity NPV"),
-        bn(r.equity_npv),
-        `${pct(p.equity_discount)} ${ko ? "자기자본 할인율" : "discount rate"}`,
-      ],
-      [
-        t("Stabilised LTV"),
-        pct(r.ltv),
-        t("Completion debt / direct-cap value"),
-      ],
-      [
-        t("Minimum DSCR"),
-        times(r.min_dscr),
-        t("Operating period; excludes balloon"),
-      ],
-      [
-        t("Nominal equity loss probability"),
-        simulationFresh && simulation
-          ? pct(simulation.probabilities.nominal_loss)
-          : t("Rerun required"),
-        t("Model-implied; latest simulation only"),
-      ],
+  function renderAssumptionSummary() {
+    const delta = (value: number | null, baseline: number | null, scale: number, unit: string) => {
+      if (value === null || baseline === null) return t("N/A");
+      const difference = (value - baseline) * scale;
+      const display = Math.abs(difference) < 0.005 ? 0 : difference;
+      return (display > 0 ? "+" : "") + number(display) + " " + unit;
+    };
+    const rateUnit = ko ? "%p" : "pp";
+    const note = (change: string) => t("Compared with defaults") + " " + change;
+    kpis("assumption-live-kpis", [
+      [t("Equity IRR"), pct(r.equity_irr), note(delta(r.equity_irr, defaultResult.equity_irr, 100, rateUnit))],
+      [t("Equity NPV"), bn(r.equity_npv) + " " + t("KRW bn"), note(delta(r.equity_npv, defaultResult.equity_npv, 1 / moneyScale, t("KRW bn")))],
+      [t("Minimum DSCR"), times(r.min_dscr), note(delta(r.min_dscr, defaultResult.min_dscr, 1, ko ? "배" : "x"))],
+      [t("Stabilised LTV"), pct(r.ltv), note(delta(r.ltv, defaultResult.ltv, 100, rateUnit))],
     ]);
-    $("overview-kpis")
-      .lastElementChild!.querySelector("strong")!
-      .setAttribute("data-downside", "");
+    $("assumption-state").textContent = t("Current assumptions applied.");
+    for (const [group, label] of [["advanced-assumptions", "advanced-changed"], ["advanced-debt", "debt-changed"]]) {
+      $(label).hidden = !Array.from($(group).querySelectorAll<HTMLInputElement | HTMLSelectElement>("[name]")).some(input => {
+        const key = input.name as keyof Assumptions;
+        return Array.isArray(defaults[key])
+          ? JSON.stringify(p[key]) !== JSON.stringify(defaults[key])
+          : p[key] !== defaults[key];
+      });
+    }
+  }
+
+  function render(result = model(p, m)) {
+    r = result;
+    valid = true;
+    refreshApiComparison();
+    renderAssumptionSummary();
+    const buildYears = p.construction_years + p.delay_years;
+    const years = (value: number) => number(value, 0) + (ko ? "년" : " yr");
+    const area = (value: number) => value > 0
+      ? number(value, 0) + (ko ? "평" : " pyeong") : t("N/A");
+    const amount = (value: number) => bn(value) + " " + t("KRW bn");
+    const pp = (value: number) => number(value * 100) + " pp";
+    kpis("project-profile", [
+      [t("Project profile"), t("Hypothetical Seoul office development"), t("Develop, operate and sell")],
+      [t("Site area (0 = unspecified)"), area(p.site_area)],
+      [t("Income-producing rentable area"), area(p.rentable_area)],
+      [t("Construction including delay"), years(buildYears)],
+      [t("Operating period after completion"), years(p.holding_years)],
+      [t("Total investment period"), years(buildYears + p.holding_years)],
+    ]);
+    kpis("overview-kpis", [
+      [t("Total development cost"), amount(r.total_cost), t("Includes financing & reserve")],
+      [t("Property value"), amount(r.property_value), t("Stabilised, at completion")],
+      [t("Project IRR"), pct(r.project_irr), t("Unlevered")],
+      [t("Equity IRR"), pct(r.equity_irr), t("Target equity IRR") + " " + pct(p.target_irr)
+        + (r.equity_irr === null ? "" : " · " + pp(r.equity_irr - p.target_irr))],
+      [t("Equity NPV"), amount(r.equity_npv), (ko ? "할인율 " : "Discount rate ") + pct(p.equity_discount)],
+      [t("Equity multiple"), times(r.equity_multiple), t("After financing")],
+      [t("Minimum DSCR"), times(r.min_dscr), (ko ? "하한 " : "Minimum ") + times(p.min_dscr)],
+      [t("Stabilised LTV"), pct(r.ltv), (ko ? "상한 " : "Maximum ") + pct(p.max_ltv)],
+    ]);
+    const overviewCards = $("overview-kpis").children;
+    for (const [index, passes, value] of [
+      [3, r.constraints.return, r.equity_irr],
+      [6, r.constraints.dscr, r.min_dscr],
+      [7, r.constraints.ltv, r.ltv],
+    ] as const) {
+      if (value !== null) {
+        const near = index === 6 && value < p.min_dscr + 0.1
+          || index === 7 && value > p.max_ltv - 0.05;
+        const outcome = !passes ? "Fail" : near ? "Conditional" : "Pass";
+        overviewCards[index].classList.add("re-kpi-" + outcome.toLowerCase());
+        const note = overviewCards[index].querySelector("small");
+        if (note) note.textContent += " · " + t(outcome);
+      }
+    }
+    chart("overview-cashflow", t("Annual equity cash flow"), r.rows.map(row => row.year), [
+      {name: t("Net equity cash flow"), values: r.rows.map(row => row.equity_cf / moneyScale)},
+      {name: t("Net sale proceeds"), values: r.rows.map(row => row.exit / moneyScale)},
+      {name: t("Exit debt repayment"), values: r.rows.map(row => -row.balloon / moneyScale)},
+    ], value => number(value, 0), value => number(value) + " " + t("KRW bn"));
     $("model-warnings").innerHTML = r.warnings
       .map((w) => `<p>${esc(t(w))}</p>`)
       .join("");
@@ -381,7 +419,7 @@ async function initialise(root: HTMLElement) {
         {
           name: t("Completion value (KRW bn)"),
           values: caps.map(
-            (going_cap) => model({ ...p, going_cap }, m).property_value / 1e9,
+            (going_cap) => model({ ...p, going_cap }, m).property_value / moneyScale,
           ),
         },
       ],
@@ -396,10 +434,10 @@ async function initialise(root: HTMLElement) {
       t("Annual property cash flow forecast"),
       op.map((row) => row.year),
       [
-        { name: t("NOI (KRW bn)"), values: op.map((row) => row.noi / 1e9) },
+        { name: t("NOI (KRW bn)"), values: op.map((row) => row.noi / moneyScale) },
         {
           name: t("Cash flow before exit (KRW bn)"),
-          values: op.map((row) => (row.noi - row.capex) / 1e9),
+          values: op.map((row) => (row.noi - row.capex) / moneyScale),
         },
       ],
       (v) => (ko ? `${v}년 차` : `Year ${v}`),
@@ -483,15 +521,15 @@ async function initialise(root: HTMLElement) {
       [
         {
           name: t("Outstanding (KRW bn)"),
-          values: r.rows.map((row) => row.balance / 1e9),
+          values: r.rows.map((row) => row.balance / moneyScale),
         },
         {
           name: t("New base-facility draws (KRW bn)"),
-          values: r.rows.map((row) => row.debt_draw / 1e9),
+          values: r.rows.map((row) => row.debt_draw / moneyScale),
         },
         {
           name: t("Principal repaid (KRW bn)"),
-          values: r.rows.map((row) => (row.principal + row.balloon) / 1e9),
+          values: r.rows.map((row) => (row.principal + row.balloon) / moneyScale),
         },
       ],
       (v) => (ko ? `${v}년 차` : `Year ${v}`),
@@ -504,7 +542,7 @@ async function initialise(root: HTMLElement) {
       [
         {
           name: t("Interest (KRW bn)"),
-          values: r.rows.map((row) => row.interest / 1e9),
+          values: r.rows.map((row) => row.interest / moneyScale),
         },
       ],
       (v) => (ko ? `${v}년 차` : `Year ${v}`),
@@ -674,7 +712,7 @@ async function initialise(root: HTMLElement) {
       [
         {
           name: t("KRW bn"),
-          values: r.rows.map((row) => (cumulative += row.equity_cf) / 1e9),
+          values: r.rows.map((row) => (cumulative += row.equity_cf) / moneyScale),
         },
       ],
       (v) => (ko ? `${v}년 차` : `Year ${v}`),
@@ -722,6 +760,20 @@ async function initialise(root: HTMLElement) {
           (r.ltv !== null && r.ltv > p.max_ltv - 0.05)
         ? "Conditional"
         : "Pass";
+    const overviewRisk = simulationFresh && simulation
+      ? pct(simulation.probabilities.negative_npv) : t("Rerun required");
+    const exitHeadroom = r.break_even_exit_cap === null ? t("N/A")
+      : pp(r.break_even_exit_cap - r.exit_cap);
+    const overviewMessage = failed.length
+      ? (ko ? "미충족 제약 " : "Unmet constraints ") + failed.join(", ")
+      : status === "Conditional" ? t("Small margins may constrain the investment.")
+        : t("All configured return and financing constraints are satisfied.");
+    $("overview-feasibility").innerHTML =
+      '<div class="re-decision ' + status.toLowerCase() + '"><strong>'
+      + esc(t(status) + " · " + t("Current underwriting case")) + '</strong><p>'
+      + esc(overviewMessage) + '</p><p>' + esc(t("Exit cap-rate headroom") + " " + exitHeadroom)
+      + ' · ' + esc(t("Negative equity NPV probability")) + ' <strong data-downside>'
+      + esc(overviewRisk) + '</strong></p></div>';
     $("decision-summary").innerHTML =
       `<div class="re-decision ${status.toLowerCase()}"><strong>${esc(t(status))} · ${esc(t("Current underwriting case"))}</strong><p>${esc(failed.length ? (ko ? `미충족 제약: ${failed.join(", ")}.` : `Constraints not satisfied: ${failed.join(", ")}.`) : status === "Conditional" ? t("All hard constraints pass, with limited coverage or leverage headroom.") : t("All configured return and financing constraints are satisfied."))}</p><p>${esc(r.equity_npv < 0 ? t("Equity NPV is negative at the selected discount rate.") : t("Equity NPV is non-negative at the selected discount rate."))} ${esc(land.maximum === null ? t("No feasible land price was found.") : p.land_cost > land.maximum ? t("The acquisition assumption exceeds supportable land value.") : t("The acquisition assumption is within the estimated land limit."))}</p></div>`;
     kpis("land-kpis", [
@@ -732,7 +784,7 @@ async function initialise(root: HTMLElement) {
         t("Maximum price per site pyeong"),
         land.per_pyeong === null
           ? t("Site area not provided")
-          : number(land.per_pyeong, 0),
+          : ko ? number(land.per_pyeong / 1e4) + "만원" : number(land.per_pyeong, 0),
         t("KRW / site pyeong"),
       ],
       [
@@ -830,10 +882,13 @@ async function initialise(root: HTMLElement) {
       [t("Nominal capital loss"), pct(prob.nominal_loss)],
       [t("Negative equity NPV"), pct(prob.negative_npv)],
       [
-        t("IRR below target"),
+        t("IRR below target (all simulations)"),
         pct(prob.below_target),
         t("Undefined IRRs disclosed separately"),
       ],
+      [t("Valid IRRs"), s.valid_irr.toLocaleString(locale)],
+      [t("IRR below target (valid IRRs)"), pct(s.below_target_given_valid)],
+      [t("Negative NPV at target IRR"), pct(prob.negative_target_npv)],
       [t("DSCR below 1.0x"), pct(prob.dscr_1)],
       [t("DSCR below 1.25x"), pct(prob.dscr_125)],
       [
@@ -850,8 +905,13 @@ async function initialise(root: HTMLElement) {
       [
         t("Nominal loss ES95"),
         bn(s.es95),
-        t("Mean of worst 5% nominal losses · KRW bn"),
       ],
+      [t("Nominal loss VaR99"), bn(s.var99)],
+      [t("Nominal loss ES99"), bn(s.es99)],
+      [t("Signed economic loss VaR95"), bn(s.economic_var95)],
+      [t("Signed economic loss ES95"), bn(s.economic_es95)],
+      [t("Signed economic loss VaR99"), bn(s.economic_var99)],
+      [t("Signed economic loss ES99"), bn(s.economic_es99)],
     ]);
     const irrs = s.samples
       .flatMap((v) => (v.equity_irr === null ? [] : [v.equity_irr]))
@@ -860,7 +920,7 @@ async function initialise(root: HTMLElement) {
     histogram(
       "npv-histogram",
       t("Equity NPV distribution (KRW bn)"),
-      s.samples.map((v) => v.equity_npv / 1e9),
+      s.samples.map((v) => v.equity_npv / moneyScale),
       (v) => number(v, 1),
     );
     const cdf = irrs.filter(
@@ -900,7 +960,7 @@ async function initialise(root: HTMLElement) {
     } else
       $("scatter-chart").innerHTML =
         `<p>${esc(t("No defined IRRs available for scatter plot."))}</p>`;
-    const npvs = s.samples.map((v) => v.equity_npv / 1e9).sort((a, b) => a - b);
+    const npvs = s.samples.map((v) => v.equity_npv / moneyScale).sort((a, b) => a - b);
     $("box-chart").innerHTML =
       `<h3>${esc(t("Equity return and NPV percentile boxes"))}</h3>${[
         { name: t("Equity IRR"), v: irrs, format: pct },
@@ -936,7 +996,7 @@ async function initialise(root: HTMLElement) {
         )
         .join("");
     const downside = root.querySelector("[data-downside]");
-    if (downside) downside.textContent = pct(prob.nominal_loss);
+    if (downside) downside.textContent = pct(prob.negative_npv);
   }
   const form = $<HTMLFormElement>("assumption-form");
   function readInputs() {
@@ -962,12 +1022,13 @@ async function initialise(root: HTMLElement) {
     return q;
   }
   let timer: ReturnType<typeof setTimeout>;
-  function update() {
+  function update(useDefaults = false) {
     try {
-      const candidate = readInputs();
-      model(candidate, m);
+      const candidate = useDefaults ? structuredClone(defaults) : readInputs();
+      const result = model(candidate, m);
       p = candidate;
-      render();
+      render(result);
+      $("assumption-error").textContent = "";
       $("run-simulation").removeAttribute("disabled");
       $("export-cashflows").removeAttribute("disabled");
       $("download-assumptions").removeAttribute("disabled");
@@ -976,12 +1037,15 @@ async function initialise(root: HTMLElement) {
       $("model-error").hidden = false;
       $("model-error").textContent =
         `${e instanceof Error ? translateModelError(e.message, lang) : t("Invalid input")}. ${t("Outputs below reflect the last valid assumptions. Correct inputs to recalculate.")}`;
+      $("assumption-state").textContent = t("Results reflect the last valid inputs.");
+      $("assumption-error").textContent = $("model-error").textContent;
       ["run-simulation", "export-cashflows", "download-assumptions"].forEach(
         (id) => $(id).setAttribute("disabled", ""),
       );
     }
   }
   form.addEventListener("input", (event) => {
+    $("assumption-state").textContent = t("Recalculating…");
     markStale();
     const target = event.target as HTMLInputElement;
     if (target.name === "construction_years") {
@@ -1001,7 +1065,7 @@ async function initialise(root: HTMLElement) {
     (form.elements.namedItem("construction_draws") as HTMLInputElement).value =
       defaults.construction_draws.join(", ");
     markStale();
-    update();
+    update(true);
   });
   $("download-assumptions").addEventListener("click", () => {
     if (valid)
@@ -1136,6 +1200,224 @@ async function initialise(root: HTMLElement) {
     custom = [];
     if (valid) renderScenarios();
   });
+
+  const apiText = (en: string, kr: string) => ko ? kr : en;
+  function showApiStatus(bundle: any, workflow: any) {
+    const macro = bundle?.macroeconomic_data;
+    const meta = bundle?.metadata;
+    const attempt = meta?.api_attempt;
+    const status = (value?: string) => {
+      if (value === "successful" || value === "success") return apiText("Successful", "성공");
+      if (value === "failed" || value === "failure") return apiText("Failed", "실패");
+      if (value === "skipped") return apiText("Skipped", "건너뜀");
+      return apiText("Not yet verified", "아직 검증되지 않음");
+    };
+    const modeLabel = macro?.mode === "demo" ? apiText("Synthetic demo", "합성 데모")
+      : macro?.mode === "last-successful" ? apiText("Cached FRED", "저장된 FRED")
+        : macro?.mode === "live" ? apiText("Live FRED snapshot", "실제 FRED 스냅샷")
+          : apiText("Unavailable", "사용 불가");
+    const count = (value?: number) => value?.toLocaleString(locale) ?? t("N/A");
+    const stamp = (value?: string) => value ? value.replace("T", " ").slice(0, 16) + " UTC" : t("N/A");
+    const digest = (value?: string) => value?.slice(0, 12) ?? t("N/A");
+    const cells = [...root.querySelectorAll<HTMLElement>("[data-api-series]")];
+    const stale = macro?.mode !== "demo" && macro?.observation_date && Date.now() - Date.parse(macro.observation_date) > 120 * 86400000;
+    const observation = macro?.observation_date ?? t("N/A");
+    const validation = status(meta?.model_validation === "sources_and_uses_reconciled" ? "successful" : undefined);
+    const latestAttempt = status(attempt?.status ?? (meta?.last_attempt_ok === false ? "failed" : undefined));
+    const overviewMode = $("overview-data-mode");
+    overviewMode.textContent = [
+      t("FRED economic data"), modeLabel,
+      macro?.observation_date ? t("Observation month") + " " + observation : null,
+      meta?.last_live_collection ? apiText("Last FRED collection", "마지막 FRED 수집") + " " + stamp(meta.last_live_collection) : null,
+      stale ? apiText("Stale observation", "오래된 관측치") : null,
+    ].filter(Boolean).join(" · ");
+    $("model-validation-note").textContent = apiText("Sources & Uses check", "조달 및 사용 자금 검증") + " · " + validation
+      + ". " + apiText("Python and browser tests", "Python 및 브라우저 테스트") + " · "
+      + status(workflow?.python_test_outcome) + " / " + status(workflow?.browser_test_outcome);
+    kpis("api-summary-kpis", [
+      [t("Current data mode"), modeLabel],
+      [t("Observation month"), observation],
+      [apiText("Latest FRED attempt", "최근 FRED 수집 시도"), latestAttempt, stamp(attempt?.started_at ?? meta?.last_attempt)],
+      [apiText("Last successful actual collection", "마지막 실제 데이터 수집 성공"), stamp(meta?.last_live_collection)],
+      [apiText("Last saved calculation", "마지막 저장 모델 계산"), stamp(meta?.pipeline_updated)],
+      [apiText("Sources & Uses check", "조달 및 사용 자금 검증"), validation],
+    ]);
+    kpis("api-status", [
+      [apiText("Data mode", "데이터 모드"), modeLabel, stale ? apiText("Stale observation", "오래된 관측치") : undefined],
+      [apiText("Configured / collected model benchmarks", "설정 / 수집된 모델 금리 지표"), count(cells.length) + " / " + count(Object.keys(macro?.series_metadata ?? {}).length)],
+      [apiText("Aligned months / coverage", "공통 관측월 수 / 관측 범위"), count(macro?.history?.length), macro?.history?.length ? macro.history[0].date + " → " + macro.observation_date : undefined],
+      [apiText("Latest FRED attempt", "최근 FRED 수집 시도"), status(attempt?.status ?? (meta?.last_attempt_ok === false ? "failed" : undefined)), stamp(attempt?.started_at ?? meta?.last_attempt)],
+      [apiText("Last successful actual collection", "마지막 실제 데이터 수집 성공"), stamp(meta?.last_live_collection)],
+      [apiText("Last saved calculation", "마지막 저장 모델 계산"), stamp(meta?.pipeline_updated)],
+      [apiText("Requests / retries", "요청 / 재시도"), count(attempt?.requests) + " / " + count(attempt?.retries), attempt?.duration_seconds == null ? undefined : number(attempt.duration_seconds) + " s"],
+      [apiText("Missing aligned months", "공통 관측월 결측"), count(macro?.collection?.missing_months)],
+      [apiText("Scenarios / Monte Carlo runs", "시나리오 / 몬테카를로 실행 수"), count(meta?.scenarios_completed ?? bundle?.scenario_results?.length) + " / " + count(meta?.simulation_count ?? bundle?.simulation_results?.iterations)],
+      [apiText("Dataset / assumptions hash", "데이터셋 / 가정 해시"), digest(meta?.dataset_id) + " / " + digest(meta?.assumptions_id)],
+      [apiText("Model implementation hash", "금융모델 구현 해시"), digest(meta?.model_version)],
+      [apiText("Sources & Uses check", "조달 및 사용 자금 검증"), status(meta?.model_validation === "sources_and_uses_reconciled" ? "successful" : undefined)],
+    ]);
+    table("api-stages", apiText("Saved analysis and build workflow stages", "저장 분석 및 빌드 워크플로 단계"), [apiText("Stage", "단계"), apiText("Result", "결과")], [
+      [apiText("FRED extraction, transformation and validation", "FRED 추출·변환·검증"), status(attempt?.status)],
+      [apiText("Saved model calculation and simulation", "저장된 금융 계산 및 시뮬레이션"), status(bundle?.base_case && bundle?.simulation_results ? "successful" : undefined)],
+      [apiText("FRED refresh in this build", "이 빌드의 FRED 갱신"), status(workflow?.refresh_outcome)],
+      [apiText("Python and browser tests", "Python 및 브라우저 테스트"), status(workflow?.python_test_outcome) + " / " + status(workflow?.browser_test_outcome)],
+      [apiText("Website build and publication", "사이트 빌드 및 배포"), apiText("See GitHub Actions run", "GitHub Actions 실행 기록 참조")],
+    ]);
+    const run = $<HTMLAnchorElement>("api-workflow-run");
+    if (/^[0-9]+$/.test(workflow?.github_run_id ?? "")) {
+      run.href = "https://github.com/jadoonoona/mathblog/actions/runs/" + workflow.github_run_id;
+      run.hidden = false;
+    }
+    cells.forEach(cell => {
+      const series = macro?.series_metadata?.[cell.dataset.apiSeries!];
+      cell.textContent = series?.latest_observation ? [series.first_observation, series.latest_observation].filter(Boolean).join(" → ")
+        : macro?.mode === "demo" ? apiText("Synthetic series", "합성 지표") : t("N/A");
+    });
+  }
+
+  function initialiseApiComparison(prior?: {dataset_id: string; observation_date: string; latest: Macro; history?: Observation[]}) {
+    const month = $<HTMLSelectElement>("api-month");
+    const form = $<HTMLFormElement>("api-compare-form");
+    const riskButton = $<HTMLButtonElement>("api-compare-risk");
+    const riskOutput = $("api-risk-comparison");
+    let comparisonRevision = 0;
+    let compareRisk: (() => Promise<void>) | undefined;
+    if (!history.length) return;
+    month.replaceChildren(...history.map((entry, i) => new Option(entry.date.slice(0, 7), String(i))).reverse());
+    if (prior) {
+      month.prepend(new Option(apiText("Previous FRED snapshot", "이전 FRED 스냅샷")
+        + " · " + prior.observation_date.slice(0, 7) + " · " + prior.dataset_id.slice(0, 8), "snapshot"));
+    }
+    month.value = prior ? "snapshot" : String(Math.max(0, history.length - 2));
+    month.disabled = false;
+    const rate = (key: string, fallback: number) => {
+      const input = $<HTMLInputElement>("api-" + key);
+      if (input.validity.badInput) throw new Error(t("Invalid numerical input"));
+      return input.value === "" ? fallback : input.valueAsNumber / 100;
+    };
+    const modeName = () => mode === "demo" ? apiText("Synthetic demo", "합성 데모") : apiText("FRED observation", "FRED 관측");
+    const renderComparison = () => {
+      const revision = ++comparisonRevision;
+      compareRisk = undefined;
+      riskOutput.replaceChildren();
+      riskButton.disabled = true;
+      const note = $("api-comparison-note");
+      const display = $("api-comparison");
+      try {
+        const snapshot = month.value === "snapshot" ? prior : undefined;
+        const previous = snapshot
+          ? {...snapshot.latest, date: snapshot.observation_date}
+          : history[Number(month.value)];
+        const alternative = {...previous, treasury: rate("treasury", previous.treasury), cd: rate("cd", previous.cd)};
+        const alternativeP = {...p, property_premium: rate("premium", p.property_premium), senior_spread: rate("margin", p.senior_spread)};
+        const current = r;
+        const compared = model(alternativeP, alternative);
+        const overridden = [...form.querySelectorAll("input")].some(input => input.value !== "");
+        const bp = (value: number) => number(value * 10000) + " bp";
+        const amount = (value: number) => bn(value) + " " + t("KRW bn");
+        const row = (name: string, a: number | null, b: number | null, format: (x: number) => string,
+                     delta: (x: number) => string, relative = false) => [
+          name, a === null ? t("N/A") : format(a), b === null ? t("N/A") : format(b),
+          a === null || b === null ? t("N/A") : delta(b - a),
+          relative && a && b !== null ? pct((b - a) / Math.abs(a)) : "—",
+        ];
+        table("api-comparison", apiText("Same project, different reference rates", "동일 사업의 기준 금리 비교"), [
+          apiText("Metric", "지표"), apiText("Latest saved month", "최신 관측월") + " " + history.at(-1)!.date.slice(0, 7),
+          overridden ? apiText("Hypothetical overrides", "가상 금리 가정") : (snapshot ? apiText("Previous FRED snapshot", "이전 FRED 스냅샷") : modeName()) + " " + previous.date.slice(0, 7),
+          apiText("Difference", "차이"), apiText("Relative change", "상대 변화"),
+        ], [
+          row(t("Government yield · 10-year"), m.treasury, alternative.treasury, pct, bp),
+          row(t("Interbank rate · 3-month"), m.cd, alternative.cd, pct, bp),
+          row(t("Going-in cap rate"), current.going_cap, compared.going_cap, pct, bp),
+          row(t("Senior borrowing rate"), current.senior_rate, compared.senior_rate, pct, bp),
+          row(apiText("Direct-cap property value", "직접환원 부동산 가치"), current.property_value, compared.property_value, amount, amount, true),
+          row(t("Construction interest"), current.construction_interest, compared.construction_interest, amount, amount, true),
+          row(t("Project NPV"), current.project_npv, compared.project_npv, amount, amount, true),
+          row(t("Equity NPV"), current.equity_npv, compared.equity_npv, amount, amount, true),
+          row(t("Equity IRR"), current.equity_irr, compared.equity_irr, pct, bp),
+          row(t("LTV"), current.ltv, compared.ltv, pct, bp),
+          row(t("Minimum DSCR"), current.min_dscr, compared.min_dscr, times, times),
+          row(apiText("Maximum feasible land price", "최대 매입 가능 토지가격"), residualLand(p, m).maximum, residualLand(alternativeP, alternative).maximum, amount, amount, true),
+        ]);
+        note.textContent = apiText("Changes versus latest month in cap rate, borrowing rate and equity NPV", "최신 관측월 대비 자본환원율·대출금리·자기자본 NPV 변화")
+          + " · " + bp(compared.going_cap - current.going_cap) + " / " + bp(compared.senior_rate - current.senior_rate)
+          + " / " + amount(compared.equity_npv - current.equity_npv);
+        compareRisk = async () => {
+          const selectedHistory = snapshot?.history ?? history.filter(entry => entry.date <= previous.date);
+          const isStale = () => revision !== comparisonRevision;
+          riskButton.disabled = true;
+          riskOutput.textContent = apiText("Comparing Monte Carlo scenarios…", "몬테카를로 시나리오 비교 중…");
+          try {
+            const results = await Promise.all([
+              simulate({...p}, m, history, undefined, isStale),
+              simulate(alternativeP, alternative, selectedHistory, undefined, isStale),
+            ]);
+            if (isStale()) return;
+            const [currentRisk, alternativeRisk] = results.map(result => result.probabilities.negative_npv);
+            table("api-risk-comparison", apiText("Probability of negative equity NPV", "자기자본 NPV가 음수인 확률"),
+              [apiText("Mode", "모드"), apiText("Latest", "최신"), apiText("Comparison", "비교"), apiText("Difference", "차이")],
+              [[overridden ? apiText("Hypothetical", "가상") : modeName(), pct(currentRisk), pct(alternativeRisk), bp(alternativeRisk - currentRisk)]]);
+          } catch (error) {
+            if (!isStale()) riskOutput.textContent = translateModelError(error instanceof Error ? error.message : String(error), lang);
+          } finally {
+            if (!isStale()) riskButton.disabled = false;
+          }
+        };
+        riskButton.disabled = false;
+      } catch (error) {
+        display.replaceChildren();
+        note.textContent = translateModelError(error instanceof Error ? error.message : String(error), lang);
+      }
+    };
+    const renderHistory = () => {
+      const results = history.map(entry => {
+        try { return model(p, entry); } catch { return null; }
+      });
+      const indexes = history.map((_, i) => i);
+      const date = (i: number) => history[i].date.slice(0, 7);
+      chart("api-history-npv", apiText("Counterfactual equity NPV · KRW bn", "가상 자기자본 NPV · 억원") + " · " + modeName(),
+        indexes, [{name: t("Equity NPV"), values: results.map(entry => entry ? entry.equity_npv / moneyScale : null)}], date, number);
+      chart("api-history-rates", apiText("Counterfactual underwriting rates", "가상 투자심사 금리") + " · " + modeName(),
+        indexes, [{name: t("Going-in cap rate"), values: results.map(entry => entry?.going_cap ?? null)},
+          {name: t("Senior borrowing rate"), values: results.map(entry => entry?.senior_rate ?? null)}], date, pct);
+    };
+    refreshApiComparison = () => {
+      renderComparison();
+      renderHistory();
+    };
+    riskButton.addEventListener("click", () => void compareRisk?.());
+    form.addEventListener("submit", event => event.preventDefault());
+    form.addEventListener("change", renderComparison);
+    form.addEventListener("reset", () => requestAnimationFrame(() => {
+      month.value = String(history.length - 1);
+      renderComparison();
+    }));
+    refreshApiComparison();
+  }
+
+  const nav = root.querySelector<HTMLElement>(".re-nav")!;
+  const navItems = Array.from(nav.querySelectorAll<HTMLAnchorElement>("a")).map(link => ({
+    link, section: root.querySelector<HTMLElement>(link.hash)!,
+  }));
+  let navFrame = 0;
+  function updateNavigation() {
+    navFrame = 0;
+    const edge = Math.max(nav.getBoundingClientRect().bottom + 24, 100);
+    const active = navItems.findLast(item => item.section.getBoundingClientRect().top <= edge) ?? navItems[0];
+    for (const {link} of navItems) {
+      if (link === active.link) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  window.addEventListener("scroll", () => {
+    if (!navFrame) navFrame = requestAnimationFrame(updateNavigation);
+  }, {passive: true});
+  window.addEventListener("resize", updateNavigation);
+  updateNavigation();
+
+  const workflowStatus = fetch(new URL("workflow_status.json", new URL(root.dataset.bundle!, window.location.href)))
+    .then(response => response.ok ? response.json() : null)
+    .catch(() => null);
   try {
     const response = await fetch(root.dataset.bundle!);
     if (!response.ok) throw Error(t("Validated data could not be loaded"));
@@ -1143,11 +1425,9 @@ async function initialise(root: HTMLElement) {
     m = bundle.macroeconomic_data.latest;
     history = bundle.macroeconomic_data.history;
     mode = bundle.macroeconomic_data.mode;
-    const md = bundle.metadata,
-      observation = bundle.macroeconomic_data.observation_date,
-      monthsOld = (Date.now() - Date.parse(observation)) / 86400000;
-    $("data-status").textContent =
-      `${mode === "demo" ? t("SYNTHETIC DEMO — not Bank of Korea observations") : mode === "last-successful" || !md.last_attempt_ok ? t("LAST SUCCESSFUL FRED DATA — latest retrieval failed") : t("FRED SNAPSHOT — retrieved by the data pipeline")} · ${mode === "demo" ? t("Synthetic history ends") : t("Latest observation month")}: ${observation.slice(0, 7)} · ${t("Last successful pipeline update")}: ${new Date(md.pipeline_updated).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC${!md.last_attempt_ok ? t(" · Latest refresh failed; saved data preserved.") : ""}${mode !== "demo" && monthsOld > 120 ? t(" · Economic data are stale (>120 days).") : ""}`;
+    showApiStatus(bundle, null);
+    void workflowStatus.then(workflow => showApiStatus(bundle, workflow));
+    const observation = bundle.macroeconomic_data.observation_date;
     kpis("macro-kpis", [
       [
         t("Korean call/interbank rate"),
@@ -1205,18 +1485,27 @@ async function initialise(root: HTMLElement) {
       (v) => `${number(v)} ${ko ? "%p" : "pp"}`,
     );
     $("macro-detail").textContent = t(bundle.macroeconomic_data.alignment);
-    render();
+    defaultResult = model(defaults, m);
+    render(defaultResult);
+    initialiseApiComparison(bundle.previous_fred_snapshot);
     if (
-      bundle.simulation_results &&
+      typeof bundle.simulation_results?.valid_irr === "number" &&
       JSON.stringify(bundle.assumptions) === JSON.stringify(p)
     )
       renderSimulation(bundle.simulation_results);
     else markStale();
+    updateNavigation();
   } catch (e) {
     valid = false;
-    $("data-status").textContent = t(
-      "Validated data unavailable. Refresh the page or regenerate the demo outputs.",
-    );
+    if (!history.length) {
+      showApiStatus(null, null);
+      const attemptStatus = fetch(new URL("latest_attempt.json", new URL(root.dataset.bundle!, window.location.href)))
+        .then(response => response.ok ? response.json() : null)
+        .catch(() => null);
+      void Promise.all([workflowStatus, attemptStatus]).then(([workflow, attempt]) => {
+        showApiStatus({metadata: {api_attempt: attempt}}, workflow);
+      });
+    }
     $("model-error").hidden = false;
     $("model-error").textContent =
       e instanceof Error

@@ -1,4 +1,4 @@
-# Korea Real Estate Finance & Risk Analytics
+# API-Driven Real Estate Financial Modelling and Automated Investment Risk Analytics
 
 Macroeconomic-driven property valuation, development feasibility and investment risk simulation. An educational, bilingual (English/Korean), fully interactive Seoul office underwriting model within the existing Astro portfolio.
 
@@ -53,7 +53,7 @@ Add this line to the repository-root `.env` (ignored by Git), or export the vari
 FRED_API_KEY=your_private_key
 ```
 
-Run `../../.venv/bin/python -m src.run` from this project directory. The client reads only this variable from the root file, never evaluates shell content and gives an exported environment variable precedence. Never use an Astro `PUBLIC_` variable for credentials. GitHub Actions uses the repository secret `FRED_API_KEY`; local .env files are not uploaded. For reproducible synthetic model inputs, explicitly use `--demo`; retrieval failure never triggers demo mode.
+Run `../../.venv/bin/python -m src.run` from this project directory. The client reads only this variable from the root file, never evaluates shell content and gives an exported environment variable precedence. Never use an Astro `PUBLIC_` variable for credentials. GitHub Actions uses the repository secret `FRED_API_KEY`; local .env files are not uploaded. To regenerate financial outputs from the saved FRED observations without contacting the API, use `--cached`. This preserves the original collection time and records the new calculation separately. For reproducible synthetic model inputs, explicitly use `--demo`; retrieval failure never triggers demo mode.
 
 The model benchmarks are deliberately different from the previous ECOS series:
 
@@ -164,9 +164,9 @@ A portable 32-bit LCG and Box–Muller normal generator provide the same seeded 
 
 Clipping creates probability mass at the boundaries; these are **winsorised** distributions, not rejection-sampled truncated normals. Subjective draws are independent, apart from using the same premium shock for both cap rates. No additional economic correlations are estimated. Only rate-change pairs are historically estimated in live mode; in demo mode those pairs are synthetic too. Each draw recalculates the complete capital structure, construction/operating schedule, sale, debt repayment and investor cash flows.
 
-IRR mean, median, population SD and 5/25/50/75/95 percentiles exclude undefined IRRs; the excluded count is shown. All probability denominators include every iteration. Undefined IRRs do not count as known below-target returns. Positive-debt undefined LTV counts as an LTV breach. Debt-free DSCR is not a breach.
+IRR mean, median, population SD and 5/25/50/75/95 percentiles exclude undefined IRRs; the excluded count is shown. The observed share of below-target IRRs uses every iteration as its denominator. The conditional share uses valid IRRs only and is unavailable when all IRRs are undefined. The target-rate NPV failure rate includes every path. Positive-debt undefined LTV counts as an LTV breach. Debt-free DSCR is not a breach.
 
-Nominal equity loss = actual total invested equity − total distributions. Its positive part is the common KRW risk-loss variable: `L=max(invested−distributed,0)`. VaR95 is its interpolated 95th percentile. ES95 is the mean of the largest `ceil(0.05*N)` values of L. Negative NPV is a separate hurdle-rate outcome, not nominal capital loss. All probabilities are **conditional model-implied estimates**, not observed default probabilities.
+Nominal equity loss = actual total invested equity − total distributions. Its positive part is the common KRW risk-loss variable: `L=max(invested−distributed,0)`. The signed economic loss is minus equity NPV at the equity discount rate. Both loss series report VaR and expected shortfall at 95% and 99%. VaR is the smallest loss at which the empirical CDF reaches the confidence level. Expected shortfall integrates that same empirical quantile over the upper tail, with fractional weight at the cutoff. Values are in KRW for the project horizon. Target-rate NPV uses the target IRR as its discount rate and includes all paths. The two IRR shortfall statistics use valid IRRs and all paths, respectively, as denominators. All probabilities are **conditional model-implied estimates**, not observed default probabilities.
 
 Risk drivers use Spearman rank correlation against equity NPV, including average ranks for ties; they are associations rather than additive causal risk contributions. Histograms, empirical IRR CDF, IRR/NPV percentile boxes, rate/IRR scatter and exact percentiles update after a rerun. Scatter display samples up to 350 points; exported data include every draw.
 
@@ -213,3 +213,9 @@ Public exports include `macroeconomic_data.json` (native observations and metada
 Hypothetical property inputs are not verified Seoul market data. Cap rates and credit spreads are illustrative. Historical dependence may not persist; rate sampling does not model a yield curve, changing regimes or time-varying financing. The subjective risk distributions are not a calibrated development-loss model. Taxes, VAT, legal/regulatory issues, tenant-specific lease timing, refinancing, lender certification, monthly liquidity, changing operating expense ratios and detailed transaction considerations are not fully captured. Capitalised construction interest assumes incremental loan approval. Interest-only operating coverage does not establish balloon repayability.
 
 FRED availability, publication lags and source revisions vary by indicator. Older Korean monthly CPI must not be described as current inflation. The migrated indicators differ from the legacy ECOS benchmarks, so previous results are not directly comparable. GitHub Actions collection still requires the repository FRED secret; local authentication alone does not configure remote secrets.
+
+## Automation and provenance after merge
+
+The bilingual API sections retain the upstream collection status, model dependency registry, historical comparison and build-stage reporting. They now describe FRED indicators and credentials. The pipeline exports both `economic_history.csv` (aligned model rates) and `fred_observations.csv` (all native observations), plus a separate `latest_attempt.json`. Dataset, assumptions and model source fingerprints, workflow run ID and seed identify each saved calculation. Previous FRED snapshots are retained only when the provider is unchanged, so ECOS and FRED benchmark histories are never compared as one series.
+
+The upstream risk update is preserved: nominal and signed economic VaR/ES at 95% and 99%, fractional empirical tail weights, IRR coverage and target-rate NPV. Korean monetary inputs keep the upstream 억 원 display conversion while model and export amounts remain canonical KRW.

@@ -588,3 +588,49 @@
     padding: 0.45rem 0.55rem;
   }
 }
+
+.re-nav a[aria-current="location"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.re-assumption-summary {
+  position: sticky;
+  top: 4rem;
+  z-index: 4;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+#real-estate-lab .re-assumption-summary p {
+  margin-block: 0.25rem;
+  font-size: 0.875rem;
+}
+#assumption-live-kpis {
+  margin-block: 0.4rem 0;
+}
+#assumption-live-kpis .re-kpi {
+  padding: 0.5rem 0.65rem;
+}
+#assumption-live-kpis .re-kpi strong {
+  font-size: 1rem;
+}
+.re-input-group {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0.6rem 0;
+}
+.re-input-group legend {
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .re-assumption-summary { position: static; }
+  #assumption-live-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+#assumptions :is(input, select, summary) {
+  scroll-margin-top: 13rem;
+}
+@media (max-width: 720px) {
+  #assumptions :is(input, select, summary) { scroll-margin-top: 5rem; }
+}

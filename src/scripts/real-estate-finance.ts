@@ -199,6 +199,7 @@ async function initialise(root: HTMLElement) {
     m: Macro,
     history: Observation[] = [],
     r: Result,
+    defaultResult: Result,
     simulation: Simulation | null = null,
     revision = 0,
     valid = false,
@@ -289,10 +290,37 @@ async function initialise(root: HTMLElement) {
       pct,
     );
   }
+  function renderAssumptionSummary() {
+    const delta = (value: number | null, baseline: number | null, scale: number, unit: string) => {
+      if (value === null || baseline === null) return t("N/A");
+      const difference = (value - baseline) * scale;
+      const display = Math.abs(difference) < 0.005 ? 0 : difference;
+      return (display > 0 ? "+" : "") + number(display) + " " + unit;
+    };
+    const rateUnit = ko ? "%p" : "pp";
+    const note = (change: string) => t("Compared with defaults") + " " + change;
+    kpis("assumption-live-kpis", [
+      [t("Equity IRR"), pct(r.equity_irr), note(delta(r.equity_irr, defaultResult.equity_irr, 100, rateUnit))],
+      [t("Equity NPV"), bn(r.equity_npv) + " " + t("KRW bn"), note(delta(r.equity_npv, defaultResult.equity_npv, 1 / moneyScale, t("KRW bn")))],
+      [t("Minimum DSCR"), times(r.min_dscr), note(delta(r.min_dscr, defaultResult.min_dscr, 1, ko ? "배" : "x"))],
+      [t("Stabilised LTV"), pct(r.ltv), note(delta(r.ltv, defaultResult.ltv, 100, rateUnit))],
+    ]);
+    $("assumption-state").textContent = t("Current assumptions applied.");
+    for (const [group, label] of [["advanced-assumptions", "advanced-changed"], ["advanced-debt", "debt-changed"]]) {
+      $(label).hidden = !Array.from($(group).querySelectorAll<HTMLInputElement | HTMLSelectElement>("[name]")).some(input => {
+        const key = input.name as keyof Assumptions;
+        return Array.isArray(defaults[key])
+          ? JSON.stringify(p[key]) !== JSON.stringify(defaults[key])
+          : p[key] !== defaults[key];
+      });
+    }
+  }
+
   function render(result = model(p, m)) {
     r = result;
     valid = true;
     refreshApiComparison();
+    renderAssumptionSummary();
     const buildYears = p.construction_years + p.delay_years;
     const years = (value: number) => number(value, 0) + (ko ? "년" : " yr");
     const area = (value: number) => value > 0
@@ -994,12 +1022,13 @@ async function initialise(root: HTMLElement) {
     return q;
   }
   let timer: ReturnType<typeof setTimeout>;
-  function update() {
+  function update(useDefaults = false) {
     try {
-      const candidate = readInputs();
+      const candidate = useDefaults ? structuredClone(defaults) : readInputs();
       const result = model(candidate, m);
       p = candidate;
       render(result);
+      $("assumption-error").textContent = "";
       $("run-simulation").removeAttribute("disabled");
       $("export-cashflows").removeAttribute("disabled");
       $("download-assumptions").removeAttribute("disabled");
@@ -1008,12 +1037,15 @@ async function initialise(root: HTMLElement) {
       $("model-error").hidden = false;
       $("model-error").textContent =
         `${e instanceof Error ? translateModelError(e.message, lang) : t("Invalid input")}. ${t("Outputs below reflect the last valid assumptions. Correct inputs to recalculate.")}`;
+      $("assumption-state").textContent = t("Results reflect the last valid inputs.");
+      $("assumption-error").textContent = $("model-error").textContent;
       ["run-simulation", "export-cashflows", "download-assumptions"].forEach(
         (id) => $(id).setAttribute("disabled", ""),
       );
     }
   }
   form.addEventListener("input", (event) => {
+    $("assumption-state").textContent = t("Recalculating…");
     markStale();
     const target = event.target as HTMLInputElement;
     if (target.name === "construction_years") {
@@ -1033,7 +1065,7 @@ async function initialise(root: HTMLElement) {
     (form.elements.namedItem("construction_draws") as HTMLInputElement).value =
       defaults.construction_draws.join(", ");
     markStale();
-    update();
+    update(true);
   });
   $("download-assumptions").addEventListener("click", () => {
     if (valid)
@@ -1193,9 +1225,15 @@ async function initialise(root: HTMLElement) {
     const validation = status(meta?.model_validation === "sources_and_uses_reconciled" ? "successful" : undefined);
     const latestAttempt = status(attempt?.status ?? (meta?.last_attempt_ok === false ? "failed" : undefined));
     const overviewMode = $("overview-data-mode");
-    overviewMode.textContent = t("Current data mode") + " · " + modeLabel
-      + (stale ? " · " + apiText("Stale observation", "오래된 관측치") : "")
-      + " · " + t("Investment results are illustrative.");
+    overviewMode.textContent = [
+      t("Bank of Korea ECOS Open API"), modeLabel,
+      macro?.observation_date ? t("Observation month") + " " + observation : null,
+      meta?.last_live_collection ? apiText("Last ECOS collection", "마지막 ECOS 수집") + " " + stamp(meta.last_live_collection) : null,
+      stale ? apiText("Stale observation", "오래된 관측치") : null,
+    ].filter(Boolean).join(" · ");
+    $("model-validation-note").textContent = apiText("Sources & Uses check", "조달 및 사용 자금 검증") + " · " + validation
+      + ". " + apiText("Python and browser tests", "Python 및 브라우저 테스트") + " · "
+      + status(workflow?.python_test_outcome) + " / " + status(workflow?.browser_test_outcome);
     kpis("api-summary-kpis", [
       [t("Current data mode"), modeLabel],
       [t("Observation month"), observation],
@@ -1357,6 +1395,26 @@ async function initialise(root: HTMLElement) {
     refreshApiComparison();
   }
 
+  const nav = root.querySelector<HTMLElement>(".re-nav")!;
+  const navItems = Array.from(nav.querySelectorAll<HTMLAnchorElement>("a")).map(link => ({
+    link, section: root.querySelector<HTMLElement>(link.hash)!,
+  }));
+  let navFrame = 0;
+  function updateNavigation() {
+    navFrame = 0;
+    const edge = Math.max(nav.getBoundingClientRect().bottom + 24, 100);
+    const active = navItems.findLast(item => item.section.getBoundingClientRect().top <= edge) ?? navItems[0];
+    for (const {link} of navItems) {
+      if (link === active.link) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  window.addEventListener("scroll", () => {
+    if (!navFrame) navFrame = requestAnimationFrame(updateNavigation);
+  }, {passive: true});
+  window.addEventListener("resize", updateNavigation);
+  updateNavigation();
+
   const workflowStatus = fetch(new URL("workflow_status.json", new URL(root.dataset.bundle!, window.location.href)))
     .then(response => response.ok ? response.json() : null)
     .catch(() => null);
@@ -1447,7 +1505,8 @@ async function initialise(root: HTMLElement) {
       (v) => `${number(v)} ${ko ? "%p" : "pp"}`,
     );
     $("macro-detail").textContent = t(bundle.macroeconomic_data.alignment);
-    render();
+    defaultResult = model(defaults, m);
+    render(defaultResult);
     initialiseApiComparison(bundle.previous_ecos_snapshot);
     if (
       typeof bundle.simulation_results?.valid_irr === "number" &&
@@ -1455,6 +1514,7 @@ async function initialise(root: HTMLElement) {
     )
       renderSimulation(bundle.simulation_results);
     else markStale();
+    updateNavigation();
   } catch (e) {
     valid = false;
     if (!history.length) {

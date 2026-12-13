@@ -2,18 +2,18 @@
 
 Macroeconomic-driven property valuation, development feasibility and investment risk simulation. An educational, bilingual (English/Korean), fully interactive Seoul office underwriting model within the existing Astro portfolio.
 
-The site runs entirely on GitHub Pages. Python refreshes public snapshots; TypeScript recalculates models locally in the browser. No API key or analytical backend is needed by a visitor. The committed snapshot is **synthetic demo data, not Bank of Korea observations**.
+The site runs entirely on GitHub Pages. Python refreshes public snapshots; TypeScript recalculates models locally in the browser. No API key or analytical backend is needed by a visitor. The committed snapshot contains authenticated FRED observations; property assumptions and risk distributions remain hypothetical.
 
 ## Local installation and use
 
-From the repository root, with Python 3.11+ and Node 24+:
+From the repository root, with Python 3.11+ and Node 24+. Add `FRED_API_KEY` to the repository-root `.env` before the collection command (see below):
 
 ```sh
 python3.11 -m venv .venv
 .venv/bin/python -m pip install -r projects/real-estate-finance/requirements.txt
 npm ci
 cd projects/real-estate-finance
-../../.venv/bin/python -m src.run --demo
+../../.venv/bin/python -m src.run
 cd ../..
 npm run dev
 ```
@@ -24,8 +24,10 @@ Defaults are in [config.json](config.json): KRW inputs, decimal rates, rentable 
 
 ## Architecture and file map
 
-- `projects/real-estate-finance/config.json`: documented default property, financing and risk assumptions; candidate ECOS codes.
-- `src/ecos_client.py`: paginated, secret-safe HTTP, retry/backoff and metadata verification.
+- `projects/real-estate-finance/config.json`: documented default property, financing and risk assumptions; legacy ECOS codes (inactive in the default collector).
+- `src/fred_client.py`: credential-safe HTTP, pagination, retries and root .env loading.
+- `fred-series.json`, `src/fred_data.py`: FRED catalog, native observations, same-calendar-period growth and aligned model benchmarks.
+- `src/ecos_client.py`: retained legacy collector, unused by the default pipeline.
 - `src/data_pipeline.py`: daily/monthly parsing, percentage conversion, duplicate/missing handling, calendar alignment, reproducible demo history.
 - `src/cashflow.py`: central deterministic annual model, NPV and guarded IRR.
 - `src/valuation.py`, `financing.py`, `feasibility.py`: focused views of the same model.
@@ -39,50 +41,43 @@ Defaults are in [config.json](config.json): KRW inputs, decimal rates, rentable 
 - Repository `src/scripts/real-estate-finance.ts`: dashboard interaction, native SVG charts, downloads and stale-result management.
 - Repository `src/pages/projects/real-estate-finance.astro`, `src/styles/real-estate-finance.css`: English and Korean routes with a shared `src/components/RealEstateFinance.astro` component, `src/lib/real-estate-i18n.ts` and `src/data/real-estate-finance-ko.json`, using existing Layout, theme tokens and responsive conventions.
 - `public/data/real-estate-finance/`: committed demo and generated live research outputs.
-- Existing `.github/workflows/deploy.yaml`: sole deployment path; extended with ECOS refresh and validation.
+- Existing `.github/workflows/deploy.yaml`: sole deployment path; extended with FRED refresh and validation.
 
 The native SVG charts avoid an additional chart-library dependency, following the repository's existing interactive-finance approach. Line charts offer exact-value tooltips and expandable data tables; heatmap cells and simulation bars/dots support focus and tooltips. Layout collapses to one column on mobile, and large financial tables scroll inside their containers.
 
-## ECOS setup and verified series
+## FRED setup and indicator definitions
 
-Register for a private API key at the [official Bank of Korea ECOS API service](https://ecos.bok.or.kr/api/). Export it in your terminal, or inject it through your environment manager:
+Add this line to the repository-root `.env` (ignored by Git), or export the variable in the shell:
 
-```sh
-export BOK_ECOS_API_KEY='YOUR_PRIVATE_KEY'
-cd projects/real-estate-finance
-../../.venv/bin/python -m src.run
+```dotenv
+FRED_API_KEY=your_private_key
 ```
 
-`.env.example` contains only a placeholder. `.env` is ignored; the CLI deliberately reads the environment and does not automatically load `.env`. Never put the key in Astro `PUBLIC_` variables, source, URLs in logs, committed configuration or public outputs. Request exceptions and API messages are replaced with safe fixed messages; URLs, credentials and remote error text are not logged.
+Run `../../.venv/bin/python -m src.run` from this project directory. The client reads only this variable from the root file, never evaluates shell content and gives an exported environment variable precedence. Never use an Astro `PUBLIC_` variable for credentials. GitHub Actions uses the repository secret `FRED_API_KEY`; local .env files are not uploaded. For reproducible synthetic model inputs, explicitly use `--demo`; retrieval failure never triggers demo mode.
 
-Official `StatisticItemList/sample/json/en/1/10/722Y001/` and pages 1–10 / 11–20 of `817Y002` were queried on 4 December 2026. The verified metadata is recorded in `ecos-metadata-verification.json`:
+The model benchmarks are deliberately different from the previous ECOS series:
 
-| Indicator | Table | Item | Available cycle used | Official units |
-| --- | --- | --- | --- | --- |
-| Bank of Korea Base Rate | 722Y001 | 0101000 | Monthly | Percent Per Annum |
-| Treasury Bonds (3-year) | 817Y002 | 010200000 | Daily, aggregated to monthly | Percent Per Annum |
-| CD (91-day) | 817Y002 | 010502000 | Daily, aggregated to monthly | Percent Per Annum |
-| Corporate Bonds (3-year, AA-) | 817Y002 | 010300000 | Daily, aggregated to monthly | Percent Per Annum |
+| Model field | FRED series | Meaning |
+| --- | --- | --- |
+| `base` | `IRSTCI01KRM156N` | Korean call/interbank rate; context only, not BOK policy rate |
+| `cd` | `IR3TIB01KRM156N` | Korean 3-month interbank rate; borrowing-cost proxy, not verified CD 91-day |
+| `treasury` | `IRLTLT01KRM156N` | Korean government yield, 10-year; valuation proxy, not 3-year yield |
 
-**817Y002 is a daily table.** The pipeline does not incorrectly query it as monthly. Every live run verifies the table identity, English indicator name, tenor, frequency and units from metadata before retrieving observations. It prefers a monthly cycle if verified; otherwise it takes the arithmetic calendar-month mean of available daily observations. It never fills weekends or interpolates missing months. ECOS policy monthly observations retain their published aggregation convention, which may differ from a monthly market-rate mean.
+Internal financial field names remain compatible with the existing numerical engine and fixtures. `model_benchmarks` and `series_metadata` in public exports identify their actual meanings. Benchmark title, frequency, percentage units and date/value ranges are verified. Rate values are converted to decimals. At least 120 common monthly observations are required; missing months are not interpolated and incomplete calendar months are excluded from model calibration. History begins in January 2010. `--as-of YYYY-MM-DD` cuts off observation periods; it does not reproduce a historical data vintage.
 
-The request window covers approximately 12 years ending at the last complete calendar month. `--as-of YYYY-MM-DD` provides a reproducible cut-off. Pagination uses declared row counts, connect/read timeouts are 10/40 seconds, and transient errors are retried up to four attempts with 1/2/4-second exponential backoff. Exact duplicate observations are removed; conflicting duplicates, malformed dates, invalid units or non-finite observations fail validation. Explicit missing values are dropped. At least 120 valid months in each series and in their joint intersection are required. Bootstrap changes are matched by calendar month exactly 12 months apart, so gaps never turn into incorrect 12-row changes.
+The catalog also collects US rates, KRW/USD, the broad dollar index, GDP, inflation, unemployment, nominal/real house prices, private credit/GDP, US mortgages and US Baa spreads. Native daily, weekly, monthly, quarterly and annual frequencies, units, seasonal adjustment and final observation periods are retained. Same-period year-over-year changes are computed only for monthly/quarterly level series with a positive denominator. Korean monthly CPI ends in 2023 in the selected FRED series; it is flagged as older history and annual World Bank inflation is provided separately. IMF projections are not substituted for observations.
 
-The frontend distinguishes:
+Korean AA-minus corporate yields and corporate credit spreads are unavailable in this catalog and are not estimated from other yields. US corporate spreads describe US conditions only. Optional indicator failure is reported in `unavailable` without blocking other indicators; failure of any mandatory benchmark preserves the last successful complete model bundle.
 
-1. **Live ECOS snapshot**: last successful pipeline retrieval, with observation month and execution timestamp shown separately. It is not a browser live feed.
-2. **Last successful ECOS data**: a subsequent retrieval failed; previous observations and models are retained.
-3. **Synthetic demo**: reproducible invented rates, clearly labelled everywhere. Demo is explicit `--demo`, never an API-failure fallback.
+The single atomic `dashboard_data.json` remains authoritative for the browser and static indicator tables. It identifies live, last-successful and explicit demo modes, last successful execution, and failed refresh attempts. Research exports are serialized before writes. A failed request does not alter saved financial results. Separate export files are not a multi-file transaction; the browser bundle is replaced last.
 
-For economic data older than 65 days, a stale-data message appears. Pipeline-attempt status, successful execution time and individual-series latest dates remain in metadata. The single atomic `dashboard_data.json` is the browser's authoritative snapshot. Research JSON/CSV exports are also written only after every output has serialized successfully. On retrieval/validation failure, financial results and history are unchanged; only the bundle's attempt status is updated. Filesystem failures during separate research-file writes cannot provide a multi-file transaction; the browser bundle remains the last complete snapshot until replaced.
-
-The dashboard includes verified AA− corporate yields and the same-tenor corporate-minus-Treasury spread as contextual indicators; they do not alter underwriting assumptions. Additional GDP, CPI, construction indices and lending series are intentionally outside the initial release pending independent metadata and relevance validation. No unverified codes or observations have been fabricated. **Full authenticated historical API validation still requires the user's key**; metadata endpoints were verified without it, and automated API tests use fixtures.
+`FredMacroOverview.astro` shares the same saved observations across the dashboard and two simplified articles. It includes per-series source links, an interactive native-frequency/YoY chart, history selection and downloadable observations. Supplementary indicators are context only and do not automatically calibrate rents, vacancy or project risk distributions.
 
 ## Financial methodology
 
 ### Annual timing and default assumptions
 
-The hypothetical office has 3,600 rentable pyeong, KRW 28bn land, 38bn construction and 7bn other costs; total non-financing development cost is KRW 73bn. Rent is KRW 150,000 per rentable pyeong per month, stabilised vacancy 8%, expense ratio 20%, operating rent growth 2%. Two construction years precede five operating years. Senior LTC is 60%, CD spread 2.2pp, property premium 1.8pp, unlevered/equity discount rates 8%/12%, and sale costs 2%. The simulation defaults to 5,000 draws and seed 42. Other defaults and optional adjustments are in the configuration.
+The hypothetical office has 3,600 rentable pyeong, KRW 28bn land, 38bn construction and 7bn other costs; total non-financing development cost is KRW 73bn. Rent is KRW 150,000 per rentable pyeong per month, stabilised vacancy 8%, expense ratio 20%, operating rent growth 2%. Two construction years precede five operating years. Senior LTC is 60%, borrowing margin 2.2pp, property premium 1.8pp, unlevered/equity discount rates 8%/12%, and sale costs 2%. The simulation defaults to 5,000 draws and seed 42. Other defaults and optional adjustments are in the configuration.
 
 Acquisition occurs at t0. Construction/development payments, operating cash flows and exit are at annual period ends. A separate half-year draw assumption approximates intra-year construction interest. Delay years follow the original expenditure schedule without extra spending and accrue interest. The first operating year's NOI has no construction-period rent growth. Rental growth applies from operating year two. Parking and other operating income grow alongside rent. Annual capex and leasing costs are constant nominal amounts and sit below NOI. The reserve is equity-funded at t0, earns no interest, is not spent, and returns at exit.
 
@@ -96,7 +91,7 @@ Vacancy loss = gross potential rent × vacancy
 EGI = gross potential rent − vacancy loss + parking + other operating income
 Operating expense = EGI × operating expense ratio
 NOI = EGI − operating expense
-Automatic cap = monthly 3-year Treasury benchmark + property premium
+Automatic cap = monthly 3-year 10-year government benchmark + property premium
 Completion direct-cap value = first operating-year NOI / going-in cap
 Gross terminal value = NOI in operating year H+1 / exit cap
 Net terminal proceeds = gross terminal value × (1 − sale-cost rate)
@@ -113,7 +108,7 @@ Eligible costs = land + (construction + other development costs) × (1 + conting
 
 Land draws occur at t0. Development draws follow normalised annual spend weights. Construction interest for each tranche = (opening balance + half current-year new draw) × tranche rate. If equity-funded, it is paid once in that year's equity cash flow. If capitalised, it increases that tranche's closing debt balance and becomes interest-bearing the following year. No interest-on-current-year-interest circularity is assumed. A visible warning explains that capitalisation adds debt beyond the base commitment and presumes extra lender approval. Financing fees apply once, at t0, to base commitments and are paid by equity.
 
-Floating senior/mezzanine rates = current CD benchmark + relevant spread. Both stay flat in the deterministic case. Fixed senior rate is user-selected; fixed mezzanine rate adds the mezzanine-versus-senior spread difference. Interest-only debt pays operating interest and repays the remaining principal at exit. Amortising debt repays each completion tranche in equal annual principal amounts over the configured term, capped at outstanding debt. Remaining debt is repaid at exit.
+Floating senior/mezzanine rates = current 3-month interbank benchmark + relevant spread. Both stay flat in the deterministic case. Fixed senior rate is user-selected; fixed mezzanine rate adds the mezzanine-versus-senior spread difference. Interest-only debt pays operating interest and repays the remaining principal at exit. Amortising debt repays each completion tranche in equal annual principal amounts over the configured term, capped at outstanding debt. Remaining debt is repaid at exit.
 
 Total uses = eligible costs + upfront fees + construction interest + reserve. Debt sources include capitalised interest. Funding equity balances these uses. Actual invested equity also includes any negative equity cash flows during operations; it can exceed construction funding equity.
 
@@ -146,15 +141,15 @@ NPV includes t0. IRR uses bracketed numerical bisection only when the nonzero ca
 
 ### Scenarios and sensitivity
 
-Upside: Treasury/CD shocks −0.5pp/−0.5pp, vacancy 5%, growth 3%, no overrun. Stress: +1pp/+1.5pp, vacancy 18%, growth 0%, construction and other cost overrun 10%. Severe: +2pp/+3pp, vacancy 30%, growth −1%, cost overrun 25%, two extra delay years and exit cap expansion 1.5pp. Current base uses the edited case. Custom scenarios are session-local and editable through their creation controls.
+Upside: 10-year government/3-month interbank shocks −0.5pp/−0.5pp, vacancy 5%, growth 3%, no overrun. Stress: +1pp/+1.5pp, vacancy 18%, growth 0%, construction and other cost overrun 10%. Severe: +2pp/+3pp, vacancy 30%, growth −1%, cost overrun 25%, two extra delay years and exit cap expansion 1.5pp. Current base uses the edited case. Custom scenarios are session-local and editable through their creation controls.
 
-Scenario Treasury shocks shift both automatic and explicitly overridden cap assumptions; additional exit expansion affects exit cap only. Scenario cap floors are 0.5% and the CD floor is zero. Fixed borrowing rates do not react to CD shocks.
+Scenario 10-year government shocks shift both automatic and explicitly overridden cap assumptions; additional exit expansion affects exit cap only. Scenario cap floors are 0.5% and the 3-month interbank floor is zero. Fixed borrowing rates do not react to 3-month interbank shocks.
 
 All heatmap cells rerun the full engine. The five pairs are cap/vacancy → value; exit cap/growth → equity IRR; borrowing rate/vacancy → minimum DSCR; land/construction overrun → equity NPV; and senior LTC/borrowing rate → equity IRR. Borrowing-rate sensitivities switch the senior rate to the fixed level shown on the axis while preserving relative mezzanine spread. Construction-overrun sensitivity applies to construction only, whereas predefined scenario overruns apply to construction and other costs. Exact base cells are outlined. Constrained axes are bounded and duplicate coordinates removed.
 
 ### Monte Carlo and risk definitions
 
-For every available month, compute joint changes `(Treasury[t]−Treasury[t−12], CD[t]−CD[t−12])`. Sample the **pair** jointly, with replacement, preserving their observed dependence. At least 24 valid annual-change pairs are required. The shock is applied once and held for the entire project's scenario. This is not a multi-year stochastic interest-rate term structure. Fixed-rate loans remain fixed.
+For every available month, compute joint changes `(10-year government[t]−10-year government[t−12], 3-month interbank[t]−3-month interbank[t−12])`. Sample the **pair** jointly, with replacement, preserving their observed dependence. At least 24 valid annual-change pairs are required. The shock is applied once and held for the entire project's scenario. This is not a multi-year stochastic interest-rate term structure. Fixed-rate loans remain fixed.
 
 A portable 32-bit LCG and Box–Muller normal generator provide the same seeded draws in Python and TypeScript. Floating-point arithmetic is compared with documented tolerances. Demo rate generation separately uses NumPy seed 42.
 
@@ -200,26 +195,21 @@ Tolerances: relative 1e−9 or absolute KRW 0.001 for parity, with financial-rat
 PYTHONPATH=projects/real-estate-finance .venv/bin/python projects/real-estate-finance/tests/generate_fixtures.py
 ```
 
-Review any resulting fixture changes; a regenerated fixture alone is not independent evidence of correctness. API tests use mocked responses and never require credentials. The entire existing frontend test suite remains in place. Browser checks exercised desktop/mobile layouts, dark mode, assumption changes, invalid/full-vacancy/zero-debt cases, safe custom scenarios, stale-state cancellation, simulation reruns, JSON/CSV downloads and Finance navigation. A full browser 5,000-draw run reproduced the saved Python headline loss probability; no JavaScript page errors or horizontal mobile overflow were observed.
+Review any resulting fixture changes; a regenerated fixture alone is not independent evidence of correctness. API tests use mocked responses and never require credentials. The entire existing frontend test suite remains in place. FRED-specific tests cover credential redaction, environment loading, pagination integrity, metadata validation, calendar YoY across gaps, incomplete-month exclusion, optional-series failures and last-successful-data preservation. Chart tests check period labels, older-history disclosure and gaps.
 
 ## GitHub Secrets, automation and publication
 
-No remote changes, pushes, commits or production deployments are performed as part of local implementation.
+1. Add repository Actions secret **FRED_API_KEY** with the private FRED key. The repository-root .env is local only.
+2. Keep the existing single GitHub Pages deployment workflow. No new deployment path is added.
+3. Commit/review the code and generated FRED snapshots, then publish through the existing workflow when authorized.
+4. Manual dispatch and the existing daily schedules refresh FRED; push builds use saved data without external collection.
 
-When ready to publish:
+The workflow restores the last validated bundle from Actions cache, refreshes it, validates Python and shared browser model fixtures, saves outputs, and runs the existing Astro build and deployment. It retains both daily schedules, including `25 22 * * *` (22:25 UTC / 07:25 KST). Scheduled execution is best-effort. A refresh failure deploys the saved observations with an unsuccessful-refresh status; tests must still pass. A fresh runner without cache uses the committed FRED snapshot. Legacy caches without `provider: FRED` must be rejected.
 
-1. In the GitHub repository, Settings → Secrets and variables → Actions → New repository secret: set **BOK_ECOS_API_KEY** to the private ECOS key.
-2. Keep Pages configured for **GitHub Actions**, as in the existing deployment.
-3. Review and commit the project and generated demo snapshots, then push to `main` when you approve publication. The existing deployment builds all 63 routes, including this page. Push builds use saved/committed data and do not request the key in the browser.
-4. Use the existing **Deploy to GitHub Pages** workflow's manual dispatch to fetch live ECOS history and rebuild the site. Inspect workflow logs and the dashboard's source/freshness labels.
-5. The existing workflow now also runs at **22:25 UTC = 07:25 Korea Standard Time** daily (`25 22 * * *`). The existing 21:00 UTC schedule is preserved; both scheduled runs can refresh analytics. GitHub schedule start times are best-effort and the workflow must exist on the default branch.
-
-The workflow reuses the existing single Pages deployment, with `contents: read` for builds and `pages: write` / `id-token: write` scoped to the deployment job. No repository write permission or bot commits are added. It restores the last outputs through Actions cache, runs the Python pipeline and tests, validates shared browser fixtures with Node 24, caches validated outputs, then uses the existing Astro build/upload and Pages deploy jobs. Cache eviction can remove retained live snapshots; committed demo remains the explicitly labelled fallback artifact on a fresh runner. API failure preserves restored data and displays unsuccessful-refresh status. The pipeline step is allowed to fail so saved data can still be deployed; automated model tests must pass.
-
-Public research exports include `macroeconomic_data.json`, `base_case.json`, `scenario_results.json`, `sensitivity_results.json`, `simulation_results.json`, `optimisation_results.json`, `land_valuation.json`, `metadata.json`, `assumptions.json`, `cashflows.csv` and the atomic `dashboard_data.json`. Public JSON contains no key.
+Public exports include `macroeconomic_data.json` (native observations and metadata), `fred_observations.csv` (long format: series/date/value/units/frequency/seasonal adjustment), financial JSONs, `cashflows.csv` and atomic `dashboard_data.json`. None contains credentials.
 
 ## Limitations
 
 Hypothetical property inputs are not verified Seoul market data. Cap rates and credit spreads are illustrative. Historical dependence may not persist; rate sampling does not model a yield curve, changing regimes or time-varying financing. The subjective risk distributions are not a calibrated development-loss model. Taxes, VAT, legal/regulatory issues, tenant-specific lease timing, refinancing, lender certification, monthly liquidity, changing operating expense ratios and detailed transaction considerations are not fully captured. Capitalised construction interest assumes incremental loan approval. Interest-only operating coverage does not establish balloon repayability.
 
-Supplementary economic indicators need further validation. Authenticated retrieval of the full historical ECOS series and execution in the user's GitHub Actions environment must still be validated after configuring the secret. Static hosting and local financial analysis work without them through explicitly labelled demo mode.
+FRED availability, publication lags and source revisions vary by indicator. Older Korean monthly CPI must not be described as current inflation. The migrated indicators differ from the legacy ECOS benchmarks, so previous results are not directly comparable. GitHub Actions collection still requires the repository FRED secret; local authentication alone does not configure remote secrets.

@@ -231,6 +231,6 @@ Tests: `python -m unittest discover -s scripts -p 'test_*reit*.py'`.
 
 ## Korea Real Estate Finance & Risk Analytics
 
-An interactive English/Korean Seoul office development underwriting project is available under Finance → Financial Modelling for Real Estate, at `/mathblog/projects/real-estate-finance/` (English) and `/mathblog/ko/projects/real-estate-finance/` (Korean). It includes ECOS snapshot retrieval, Python/TypeScript financial models, staged debt and equity cash flows, sensitivities, custom stress scenarios, reproducible Monte Carlo, financing optimisation and residual land valuation. The committed data are explicitly labelled synthetic demo observations.
+An interactive English/Korean Seoul office development underwriting project is available under Finance → Financial Modelling for Real Estate, at `/mathblog/projects/real-estate-finance/` (English) and `/mathblog/ko/projects/real-estate-finance/` (Korean). It includes FRED market-rate and macroeconomic retrieval, Python/TypeScript financial models, staged debt and equity cash flows, sensitivities, custom stress scenarios, reproducible Monte Carlo, financing optimisation and residual land valuation. The saved data include authenticated FRED observations with separate hypothetical property assumptions.
 
-See [the project README](projects/real-estate-finance/README.md) for setup, financial methodology, testing, `BOK_ECOS_API_KEY` secret configuration, automation and GitHub Pages publication instructions. No backend is required.
+See [the project README](projects/real-estate-finance/README.md) for setup, financial methodology, testing, `FRED_API_KEY` secret configuration, automation and GitHub Pages publication instructions. No backend is required.

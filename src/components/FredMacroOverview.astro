@@ -1,0 +1,61 @@
+---
+import snapshot from '../../public/data/real-estate-finance/dashboard_data.json';
+import {observationPeriod, oldObservation, type FredIndicator} from '../lib/fred-indicators';
+const {lang = 'ko'} = Astro.props;
+const ko = lang === 'ko';
+const macro = snapshot.macroeconomic_data as unknown as {
+  indicators?: Record<string, FredIndicator>;
+  unavailable?: Record<string, {label: string}>;
+  retrieved_at?: string;
+  requested_end?: string;
+};
+const indicators = Object.values(macro.indicators ?? {});
+const unavailable = Object.entries(macro.unavailable ?? {});
+const base = import.meta.env.BASE_URL;
+const fmt = (value: number) => value.toLocaleString(ko ? 'ko-KR' : 'en-GB', {maximumFractionDigits: 3});
+const label = (s: FredIndicator) => ko ? s.label : s.metadata.title;
+const freq: Record<string, string> = {D:'일', W:'주', M:'월', Q:'분기', A:'연'};
+const old = (s: FredIndicator) => oldObservation(s.latest.date, s.metadata.frequency_short, macro.requested_end ?? new Date().toISOString());
+---
+<section class="fred-overview" data-lang={lang} data-url={`${base}data/real-estate-finance/dashboard_data.json`}>
+  <h2>{ko ? 'FRED로 살펴보는 한미 금융·거시 환경' : 'Korea and US financial and macroeconomic indicators'}</h2>
+  <p>{ko ? `${indicators.length}개 지표의 실제 관측값입니다. 금리·환율·물가·성장·고용·주택가격·민간신용을 함께 살펴보세요.` : `${indicators.length} observed series cover rates, exchange rates, prices, growth, employment, housing and private credit.`}</p>
+  <p class="fred-note">{ko ? '마지막 수집' : 'Retrieved'}: {macro.retrieved_at?.slice(0, 19).replace('T', ' ')} UTC · {ko ? '최종 관측기간은 지표마다 다릅니다. 분기 자료의 날짜는 해당 분기의 시작일을 뜻합니다.' : 'Latest observation periods differ. Quarterly dates identify the start of each quarter.'}</p>
+  {!snapshot.metadata.last_attempt_ok && <p role="status">{ko ? '최근 갱신이 실패하여 마지막 정상 수집 자료를 표시합니다.' : 'The latest refresh failed; the last successful observations are shown.'}</p>}
+  {indicators.length > 0 && <>
+    <div class="fred-controls">
+      <label>{ko ? '지표' : 'Indicator'}<select name="fred-series">{indicators.map(s => <option value={s.id}>{label(s)}</option>)}</select></label>
+      <label>{ko ? '기간' : 'History'}<select name="fred-window"><option value="5">{ko ? '최근 5년' : 'Last 5 years'}</option><option value="10">{ko ? '최근 10년' : 'Last 10 years'}</option><option value="all">{ko ? '전체 수집기간' : 'All collected history'}</option></select></label>
+      <label>{ko ? '표시' : 'Values'}<select name="fred-transform"><option value="level">{ko ? '원자료 수준' : 'Original level'}</option><option value="yoy">{ko ? '전년 동기 대비 (%)' : 'Year-over-year (%)'}</option></select></label>
+    </div>
+    <div class="fred-plot" aria-live="polite"><p>{ko ? '차트를 불러오는 중입니다. 아래 표와 다운로드 자료는 바로 볼 수 있습니다.' : 'Loading chart. The table and downloads are available below.'}</p></div>
+    <div class="fred-scroll" tabindex="0" role="region" aria-label={ko ? '경제지표 표, 가로 스크롤 가능' : 'Economic indicator table, scroll horizontally'}>
+      <table><thead><tr><th>{ko ? '지표 / 출처' : 'Indicator / source'}</th><th>{ko ? '최종 관측' : 'Latest period'}</th><th>{ko ? '관측값' : 'Value'}</th><th>{ko ? '원자료 단위·주기' : 'Native units / frequency'}</th><th>{ko ? '전년 동기 대비' : 'Year-over-year'}</th></tr></thead>
+      <tbody>{indicators.map(s => <tr><th><a href={s.metadata.url} target="_blank" rel="noreferrer">{label(s)}</a><small>{s.id}</small></th><td>{observationPeriod(s.latest.date, s.metadata.frequency_short)}{old(s) && <small class="fred-old">{ko ? '오래된 자료 · 관측기간 종료 후 1년 초과' : 'Older history · period ended over a year ago'}</small>}</td><td>{fmt(s.latest.value)}</td><td>{s.metadata.units}<small>{ko ? freq[s.metadata.frequency_short] ?? s.metadata.frequency : s.metadata.frequency} · {s.metadata.seasonal_adjustment}</small></td><td>{s.yoy?.length && s.yoy.at(-1)?.date === s.latest.date ? `${fmt(s.yoy.at(-1)!.value)}%` : '—'}</td></tr>)}</tbody></table>
+    </div>
+  </>}
+  {unavailable.length > 0 && <p>{ko ? '수집하지 못한 지표' : 'Unavailable series'}: {unavailable.map(([id,s]) => `${s.label} (${id})`).join(', ')}. {ko ? '다른 값으로 대체하지 않았습니다.' : 'No substitute values were generated.'}</p>}
+  <p class="fred-note">{ko ? '전년 동기 대비는 동일 월 또는 동일 분기의 1년 전 값과 비교합니다. 금리 격차는 신용 스프레드와 구분하며, 미국 회사채·주택담보대출금리는 미국 금융 여건에만 해당합니다. 거시지표는 참고 정보이고 부동산 모델의 임대료·공실률 예측에 자동 반영하지 않습니다.' : 'Year-over-year changes compare the same calendar month or quarter. Rate differences are distinct from credit spreads. US corporate spreads and mortgage rates describe US conditions only. Supplementary indicators do not automatically forecast model rents or vacancy.'}</p>
+  <p><a href={`${base}data/real-estate-finance/fred_observations.csv`} download>{ko ? '전체 원자료 CSV' : 'All observations CSV'}</a> · <a href={`${base}data/real-estate-finance/macroeconomic_data.json`} download>{ko ? '원자료·메타데이터 JSON' : 'Observations and metadata JSON'}</a> · <a href="https://fred.stlouisfed.org/docs/api/fred/">FRED API</a></p>
+  <p class="fred-note">{ko ? '자료 제공: FRED를 통해 OECD·BIS·IMF·세계은행 및 미국 통계기관 자료를 조회했습니다. 각 지표 링크의 원출처·이용 조건을 확인할 수 있습니다. 관측값은 사후 수정될 수 있습니다. 한국 월별 CPI는 2023년까지의 과거 자료이며, 연간 물가상승률은 별도 지표로 제공합니다.' : 'Retrieved through FRED from OECD, BIS, IMF, World Bank and US statistical agencies. Series links provide original sources and use terms. Observations may be revised. Korean monthly CPI ends in 2023; annual inflation is provided separately.'}</p>
+</section>
+<script>
+  import '../scripts/fred-overview';
+</script>
+<style>
+  .fred-overview {margin:2rem 0;padding:clamp(1rem,3vw,2rem);border:1px solid var(--color-border,#d7dce1);border-radius:12px;min-width:0}
+  .fred-note {font-size:.88rem;opacity:.8;line-height:1.7}
+  .fred-controls {display:flex;flex-wrap:wrap;gap:1rem;margin:1.5rem 0}
+  label {display:flex;flex-direction:column;gap:.4rem;font-size:.9rem;min-width:0;max-width:100%}
+  select {font:inherit;padding:.6rem;border:1px solid var(--color-border,#d7dce1);border-radius:6px;color:inherit;background:var(--color-bg,#fff);max-width:100%}
+  select[name="fred-series"] {max-width:min(100%,34rem)}
+  .fred-scroll {overflow-x:auto;margin-top:1rem}
+  table {border-collapse:collapse;width:100%;font-size:.85rem;min-width:760px}
+  th,td {padding:.75rem .6rem;border-bottom:1px solid var(--color-border,#d7dce1);text-align:left;vertical-align:top}
+  tbody th {font-weight:500;max-width:310px}
+  small {display:block;font-size:.74rem;opacity:.75;margin-top:.25rem}
+  .fred-plot {min-height:230px}
+  .fred-plot :global(svg) {width:100%;height:auto;color:inherit}
+  .fred-plot :global(text) {fill:currentColor;font-family:inherit;font-size:14px}
+  .fred-plot :global(.fred-plot-summary) {font-size:.88rem}
+</style>

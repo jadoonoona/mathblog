@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 from .cashflow import CONFIG
 from .ecos_client import EcosClient, EcosError
+from .fred_data import collect as fetch
 
 
 def normalise(rows: list[dict[str, Any]], cycle: str) -> pd.Series:
@@ -35,7 +36,7 @@ def normalise(rows: list[dict[str, Any]], cycle: str) -> pd.Series:
     return values.resample("MS").mean() if cycle == "D" else values
 
 
-def fetch(as_of: str | None = None) -> dict[str, Any]:
+def fetch_ecos(as_of: str | None = None) -> dict[str, Any]:
     client = EcosClient()
     today = pd.Timestamp(as_of or datetime.now(timezone.utc).date())
     end = today.replace(day=1) - pd.Timedelta(days=1)

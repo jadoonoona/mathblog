@@ -1,5 +1,7 @@
 # 한국 미국 거시지표와 한국 주택시장
 
+> Archive: the published article now uses the shared FRED API snapshot and interactive indicator table. This directory retains the 2 December assignment downloads and charts. Active collection and setup are documented in [the real estate finance project](../../projects/real-estate-finance/README.md).
+
 2026년 12월 2일 조회한 공개 FRED 자료를 사용한 강의 과제이다.
 
 ## 원자료

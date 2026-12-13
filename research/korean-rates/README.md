@@ -1,5 +1,7 @@
 # Korean Interest Rate & Credit Spread Analysis
 
+> Archive: the published article was simplified on 2026-12-13 to use FRED market rates and macro indicators. This directory retains the previous CSV/bootstrap research for reproducibility; it is no longer the source of the published article. The active collector and setup are in [the real estate finance project](../../projects/real-estate-finance/README.md).
+
 Quantifying Credit, Funding and Refinancing Risk through Non-Parametric Bootstrap Simulations.
 
 Python 3.11+. Run from this directory after creating the repository-root `.venv`:

@@ -1,6 +1,6 @@
 {
-  "maximum": 30324301755.036858,
-  "discount": 0,
+  "maximum": 24085776784.37036,
+  "discount": 3914223215.6296387,
   "per_pyeong": null,
   "binding": "Target equity IRR",
   "method": "bisection after monotonic grid check",

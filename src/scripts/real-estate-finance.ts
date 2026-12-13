@@ -60,8 +60,8 @@ async function initialise(root: HTMLElement) {
     ltc: t("Senior LTC"),
     land_cost: t("Land acquisition cost"),
     overrun: t("Construction cost overrun"),
-    cd_shock: t("CD rate shock"),
-    treasury_shock: t("Treasury rate shock"),
+    cd_shock: t("3-month interbank rate shock"),
+    treasury_shock: t("10-year government rate shock"),
     premium: t("Property premium"),
     growth: t("Rental growth"),
     rental_growth: t("Rental growth"),
@@ -819,8 +819,8 @@ async function initialise(root: HTMLElement) {
     simulationFresh = true;
     simulationIds.forEach((id) => $(id).classList.remove("re-stale"));
     $("simulation-status").textContent = ko
-      ? `현재 결과 · ${s.iterations.toLocaleString(locale)}회 · 시드 ${s.seed} · 미정의·모호한 IRR ${s.undefined_irr}건은 IRR 통계에서 제외 · ${mode === "demo" ? t("synthetic demo rate history") : t("saved ECOS rate history")}`
-      : `Current run · ${s.iterations.toLocaleString()} simulations · seed ${s.seed} · ${s.undefined_irr} undefined/ambiguous IRRs excluded from IRR statistics · ${mode === "demo" ? t("synthetic demo rate history") : t("saved ECOS rate history")}`;
+      ? `현재 결과 · ${s.iterations.toLocaleString(locale)}회 · 시드 ${s.seed} · 미정의·모호한 IRR ${s.undefined_irr}건은 IRR 통계에서 제외 · ${mode === "demo" ? t("synthetic demo rate history") : t("saved FRED market-rate history")}`
+      : `Current run · ${s.iterations.toLocaleString()} simulations · seed ${s.seed} · ${s.undefined_irr} undefined/ambiguous IRRs excluded from IRR statistics · ${mode === "demo" ? t("synthetic demo rate history") : t("saved FRED market-rate history")}`;
     $("export-simulation").removeAttribute("disabled");
     const prob = s.probabilities;
     kpis("simulation-results", [
@@ -896,7 +896,7 @@ async function initialise(root: HTMLElement) {
         x = (v: number) => 70 + ((v - xmin) / (xmax - xmin || 1)) * 600,
         y = (v: number) => 220 - ((v - ymin) / (ymax - ymin || 1)) * 170;
       $("scatter-chart").innerHTML =
-        `<h3>${esc(t("CD benchmark vs equity IRR"))}</h3><svg viewBox="0 0 710 280" role="img" aria-label="${esc(t("Scatter plot of simulated CD rates against equity IRR"))}"><title>${esc(t("Each dot is a sampled simulation, up to 350 points displayed"))}</title>${sampled.map((v) => `<circle tabindex="0" cx="${x(v.cd)}" cy="${y(v.equity_irr!)}" r="3" fill="${palette[0]}" opacity=".65"><title>${esc(`CD ${pct(v.cd)} · ${t("Equity IRR")} ${pct(v.equity_irr)}`)}</title></circle>`).join("")}<text x="70" y="245">${esc(pct(xmin))}</text><text x="670" y="245" text-anchor="end">${esc(pct(xmax))}</text><text x="360" y="270" text-anchor="middle">${esc(t("CD benchmark (%)"))}</text><text x="8" y="40">${esc(t("Equity IRR"))}</text><text x="60" y="${y(ymin)}" text-anchor="end">${esc(pct(ymin))}</text><text x="60" y="${y(ymax)}" text-anchor="end">${esc(pct(ymax))}</text></svg><p class="re-muted">${esc(t("Up to 350 points displayed; all samples included in export."))}</p>`;
+        `<h3>${esc(t("3-month interbank proxy vs equity IRR"))}</h3><svg viewBox="0 0 710 280" role="img" aria-label="${esc(t("Scatter plot of simulated 3-month interbank rates against equity IRR"))}"><title>${esc(t("Each dot is a sampled simulation, up to 350 points displayed"))}</title>${sampled.map((v) => `<circle tabindex="0" cx="${x(v.cd)}" cy="${y(v.equity_irr!)}" r="3" fill="${palette[0]}" opacity=".65"><title>${esc(`${t("3-month interbank proxy (%)")} ${pct(v.cd)} · ${t("Equity IRR")} ${pct(v.equity_irr)}`)}</title></circle>`).join("")}<text x="70" y="245">${esc(pct(xmin))}</text><text x="670" y="245" text-anchor="end">${esc(pct(xmax))}</text><text x="360" y="270" text-anchor="middle">${esc(t("3-month interbank proxy (%)"))}</text><text x="8" y="40">${esc(t("Equity IRR"))}</text><text x="60" y="${y(ymin)}" text-anchor="end">${esc(pct(ymin))}</text><text x="60" y="${y(ymax)}" text-anchor="end">${esc(pct(ymax))}</text></svg><p class="re-muted">${esc(t("Up to 350 points displayed; all samples included in export."))}</p>`;
     } else
       $("scatter-chart").innerHTML =
         `<p>${esc(t("No defined IRRs available for scatter plot."))}</p>`;
@@ -1147,22 +1147,22 @@ async function initialise(root: HTMLElement) {
       observation = bundle.macroeconomic_data.observation_date,
       monthsOld = (Date.now() - Date.parse(observation)) / 86400000;
     $("data-status").textContent =
-      `${mode === "demo" ? t("SYNTHETIC DEMO — not Bank of Korea observations") : mode === "last-successful" || !md.last_attempt_ok ? t("LAST SUCCESSFUL ECOS DATA — latest retrieval failed") : t("LIVE ECOS SNAPSHOT — retrieved by the data pipeline")} · ${mode === "demo" ? t("Synthetic history ends") : t("Latest observation month")}: ${observation.slice(0, 7)} · ${t("Last successful pipeline update")}: ${new Date(md.pipeline_updated).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC${!md.last_attempt_ok ? t(" · Latest refresh failed; saved data preserved.") : ""}${mode !== "demo" && monthsOld > 65 ? t(" · Economic data are stale (>65 days).") : ""}`;
+      `${mode === "demo" ? t("SYNTHETIC DEMO — not Bank of Korea observations") : mode === "last-successful" || !md.last_attempt_ok ? t("LAST SUCCESSFUL FRED DATA — latest retrieval failed") : t("FRED SNAPSHOT — retrieved by the data pipeline")} · ${mode === "demo" ? t("Synthetic history ends") : t("Latest observation month")}: ${observation.slice(0, 7)} · ${t("Last successful pipeline update")}: ${new Date(md.pipeline_updated).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC${!md.last_attempt_ok ? t(" · Latest refresh failed; saved data preserved.") : ""}${mode !== "demo" && monthsOld > 120 ? t(" · Economic data are stale (>120 days).") : ""}`;
     kpis("macro-kpis", [
       [
-        t("Bank of Korea base rate"),
+        t("Korean call/interbank rate"),
         pct(m.base),
-        mode === "demo" ? t("Synthetic") : t("Monthly ECOS series"),
+        mode === "demo" ? t("Synthetic") : t("Monthly FRED observation"),
       ],
       [
-        t("Treasury yield · 3-year"),
+        t("Government yield · 10-year"),
         pct(m.treasury),
-        mode === "demo" ? t("Synthetic") : t("Monthly mean of daily yields"),
+        mode === "demo" ? t("Synthetic") : t("Monthly FRED observation"),
       ],
       [
-        t("CD rate · 91-day"),
+        t("Interbank rate · 3-month"),
         pct(m.cd),
-        mode === "demo" ? t("Synthetic") : t("Monthly mean of daily rates"),
+        mode === "demo" ? t("Synthetic") : t("Monthly FRED observation"),
       ],
       [
         t("Observation month"),
@@ -1171,38 +1171,18 @@ async function initialise(root: HTMLElement) {
           ? `정렬된 월별 관측값 ${history.length}개`
           : `${history.length} aligned monthly observations`,
       ],
-      [
-        t("Corporate yield · AA−, 3-year"),
-        pct(m.corporate),
-        mode === "demo" ? t("Synthetic") : t("Monthly mean of daily yields"),
-      ],
-      [
-        t("AA− corporate credit spread"),
-        m.corporate === undefined
-          ? t("N/A")
-          : `${number((m.corporate - m.treasury) * 100)} ${ko ? "%p" : "pp"}`,
-        t("Corporate minus Treasury · same tenor"),
-      ],
     ]);
     chart(
       "macro-chart",
       t("Interest rate history"),
       history.map((_, i) => i),
       [
-        { name: t("Policy rate"), values: history.map((v) => v.base) },
+        { name: t("Call/interbank rate"), values: history.map((v) => v.base) },
         {
-          name: t("Treasury · 3-year"),
+          name: t("Government · 10-year"),
           values: history.map((v) => v.treasury),
         },
-        { name: t("CD · 91-day"), values: history.map((v) => v.cd) },
-        ...(history.every((v) => v.corporate !== undefined)
-          ? [
-              {
-                name: t("Corporate · AA−, 3-year"),
-                values: history.map((v) => v.corporate!),
-              },
-            ]
-          : []),
+        { name: t("Interbank · 3-month"), values: history.map((v) => v.cd) },
       ],
       (i) => history[i].date.slice(0, 7),
       pct,
@@ -1213,11 +1193,11 @@ async function initialise(root: HTMLElement) {
       history.map((_, i) => i),
       [
         {
-          name: t("Treasury minus policy"),
+          name: t("10-year government minus call/interbank"),
           values: history.map((v) => (v.treasury - v.base) * 100),
         },
         {
-          name: t("CD minus Treasury"),
+          name: t("3-month interbank minus 10-year government"),
           values: history.map((v) => (v.cd - v.treasury) * 100),
         },
       ],

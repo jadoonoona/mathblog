@@ -1,0 +1,160 @@
+[
+  {
+    "id": "IRSTCI01KRM156N",
+    "label": "한국 콜·은행간금리",
+    "country": "KR",
+    "group": "rates",
+    "role": "base",
+    "frequency": "M",
+    "units": "Percent",
+    "title_pattern": "Immediate Rates.*Korea"
+  },
+  {
+    "id": "IR3TIB01KRM156N",
+    "label": "한국 3개월 은행간금리",
+    "country": "KR",
+    "group": "rates",
+    "role": "cd",
+    "frequency": "M",
+    "units": "Percent",
+    "title_pattern": "3-Month.*Interbank.*Korea"
+  },
+  {
+    "id": "IRLTLT01KRM156N",
+    "label": "한국 국채 10년 금리",
+    "country": "KR",
+    "group": "rates",
+    "role": "treasury",
+    "frequency": "M",
+    "units": "Percent",
+    "title_pattern": "10-Year.*Korea"
+  },
+  {
+    "id": "FEDFUNDS",
+    "label": "미국 실효 연방기금금리",
+    "country": "US",
+    "group": "rates"
+  },
+  {
+    "id": "GS10",
+    "label": "미국 국채 10년 금리",
+    "country": "US",
+    "group": "rates"
+  },
+  {
+    "id": "TB3MS",
+    "label": "미국 재정증권 3개월 금리",
+    "country": "US",
+    "group": "rates"
+  },
+  {
+    "id": "DEXKOUS",
+    "label": "원/달러 환율",
+    "country": "KR",
+    "group": "fx"
+  },
+  {
+    "id": "DTWEXBGS",
+    "label": "미국 광의 달러지수",
+    "country": "US",
+    "group": "fx"
+  },
+  {
+    "id": "KORCPIALLMINMEI",
+    "label": "한국 소비자물가지수",
+    "country": "KR",
+    "group": "prices",
+    "transform": "yoy"
+  },
+  {
+    "id": "FPCPITOTLZGKOR",
+    "label": "한국 연간 소비자물가 상승률",
+    "country": "KR",
+    "group": "prices"
+  },
+  {
+    "id": "CPIAUCSL",
+    "label": "미국 소비자물가지수",
+    "country": "US",
+    "group": "prices",
+    "transform": "yoy"
+  },
+  {
+    "id": "NGDPRSAXDCKRQ",
+    "label": "한국 실질 GDP",
+    "country": "KR",
+    "group": "growth",
+    "transform": "yoy"
+  },
+  {
+    "id": "GDPC1",
+    "label": "미국 실질 GDP",
+    "country": "US",
+    "group": "growth",
+    "transform": "yoy"
+  },
+  {
+    "id": "LRHUTTTTKRM156S",
+    "label": "한국 실업률",
+    "country": "KR",
+    "group": "labour"
+  },
+  {
+    "id": "UNRATE",
+    "label": "미국 실업률",
+    "country": "US",
+    "group": "labour"
+  },
+  {
+    "id": "QKRN628BIS",
+    "label": "한국 명목 주택가격지수",
+    "country": "KR",
+    "group": "housing",
+    "transform": "yoy"
+  },
+  {
+    "id": "QKRR628BIS",
+    "label": "한국 실질 주택가격지수",
+    "country": "KR",
+    "group": "housing",
+    "transform": "yoy"
+  },
+  {
+    "id": "QUSN628BIS",
+    "label": "미국 명목 주택가격지수",
+    "country": "US",
+    "group": "housing",
+    "transform": "yoy"
+  },
+  {
+    "id": "QUSR628BIS",
+    "label": "미국 실질 주택가격지수",
+    "country": "US",
+    "group": "housing",
+    "transform": "yoy"
+  },
+  {
+    "id": "QKRPAM770A",
+    "label": "한국 민간 비금융부문 신용/GDP",
+    "country": "KR",
+    "group": "credit"
+  },
+  {
+    "id": "QUSPAM770A",
+    "label": "미국 민간 비금융부문 신용/GDP",
+    "country": "US",
+    "group": "credit"
+  },
+  {
+    "id": "MORTGAGE30US",
+    "label": "미국 30년 고정 주택담보대출금리",
+    "country": "US",
+    "group": "financing"
+  },
+  {
+    "id": "BAA10Y",
+    "label": "미국 Baa 회사채−국채 10년 스프레드",
+    "country": "US",
+    "group": "financing"
+  }
+]

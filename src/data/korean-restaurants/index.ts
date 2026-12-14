@@ -164,9 +164,20 @@ export const restaurants: Restaurant[] = [
                 menus: ['Kimchi Jjigae'],
                 // Optional: Gom Tang, Bibimbap
                 // price: { amount: 25, currency: 'EUR' },
-                review: 'Kimchi Jjigae, for people who miss Kimchi',
+                review: '김치와 두부가 푸짐하게 들어있는 김치찌개를 한국 밖에서 찾기 힘든데, 이곳의 김치찌개는 김치가 한가득 들어있었다. 현지인들에게도 인기가 정말 많은 곳이었고, 김밥도 정말 맛있게 먹었다.',
             },
         ],
+        translations: {
+            en: {
+                visits: [
+                    {
+                        date: '2026-09',
+                        menus: ['Kimchi Jjigae'],
+                        review: 'Kimchi Jjigae, for people who miss Kimchi',
+                    },
+                ],
+            },
+        },
         summary: 'The hottest Korean restaurant in Amsterdam.',
         photos: [
             {

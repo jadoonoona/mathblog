@@ -84,10 +84,22 @@ export const restaurants: Restaurant[] = [
                 menus: ['Kimchi Fried Rice'],
                 // Optional: Gom Tang, Bibimbap
                 // price: { amount: 25, currency: 'EUR' },
-                review: 'The authentic Kimchi Fried Rice!',
+                review: '고슬고슬한 밥, 너무 짜지 않은 간, 계란후라이 반숙, 그리고 얹어진 치즈까지 완벽한 김치볶음밥이란 이런 것이다라는 걸 보여준 곳',
             },
         ],
-        summary: 'The Kimchi Fried Rice was delicious than the ones in Korea.',
+        translations: {
+            en: {
+                summary: 'The Kimchi Fried Rice was delicious than the ones in Korea.',
+                visits: [
+                    {
+                        date: '2026-10',
+                        menus: ['Kimchi Fried Rice'],
+                        review: 'The authentic Kimchi Fried Rice!',
+                    },
+                ],
+            },
+        },
+        summary: '김치볶음밥이 맛있어봐야 얼마나 맛있겠어 라고 생각한다면 경기도오산',
         photos: [
             {
                 src: '/images/restaurants/Approach.jpg',

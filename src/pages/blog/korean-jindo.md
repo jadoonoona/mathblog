@@ -35,9 +35,16 @@ Above all, I hope this post helps rescued Jindos and Jindo mixes from Korea find
 A growing album of walks and quiet moments at home.
 
 <div class="jindo-photo-grid">
-  <figure class="jindo-photo-frame" role="img" aria-label="Placeholder for a photograph on a walk">
-    <span class="jindo-photo-label">On a walk</span>
-    <figcaption>A photograph will be added here.</figcaption>
+  <figure class="jindo-photo-card">
+    <img
+      src="/mathblog/images/blog/jindo/walk.jpeg"
+      alt="A white Korean Jindo walking among flowers"
+      width="1330"
+      height="2364"
+      loading="lazy"
+      decoding="async"
+    />
+    <figcaption>On a walk</figcaption>
   </figure>
   <figure class="jindo-photo-frame" role="img" aria-label="Placeholder for an everyday photograph at home">
     <span class="jindo-photo-label">At home</span>

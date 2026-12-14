@@ -23,19 +23,26 @@ lang: 'ko'
 
 ## 성격과 일상
 
-*진돗개 입양 계획이 있으신 분들께서 꼭 아셔야 할 점은, 진돗개는 이중모를 갖고 있어 털이 굉장히 많이 빠집니다. 계절이 바뀔 때마다 털갈이를 하고, 하루 종일 빗질을 해줘도 털이 끊임없이 빠집니다.
+진돗개 입양 계획이 있으신 분들께서 꼭 아셔야 할 점은, 진돗개는 이중모를 갖고 있어 털이 굉장히 많이 빠집니다. 계절이 바뀔 때마다 털갈이를 하고, 하루 종일 빗질을 해줘도 털이 끊임없이 빠집니다.
 
-진돗개는 실내배변을 하지 않습니다. 배변 자리에도 굉장히 예민하기 때문에 아무 곳에서나 배변을 보지 않습니다. 집과 멀리 (아주 멀리) 떨어진 곳으로 가서야 용변을 편히 보는 아이들이 많기 때문에 산책 환경, 시간적 여유를 항상 고려하셔야 합니다.*
+진돗개는 실내배변을 하지 않습니다. 배변 자리에도 굉장히 예민하기 때문에 아무 곳에서나 배변을 보지 않습니다. 집과 멀리 (아주 멀리) 떨어진 곳으로 가서야 용변을 편히 보는 아이들이 많기 때문에 산책 환경, 시간적 여유를 항상 고려하셔야 합니다.
 
 
 ## 사진으로 남기는 순간
 
-산책길에서, 집에서 보내는 평범한 순간들을 모읍니다.
+산책길에서, 집에서 보내는 평범한 순간들
 
 <div class="jindo-photo-grid">
-  <figure class="jindo-photo-frame" role="img" aria-label="산책 사진을 위한 자리">
-    <span class="jindo-photo-label">산책길에서</span>
-    <figcaption>사진을 준비 중입니다.</figcaption>
+  <figure class="jindo-photo-card">
+    <img
+      src="/mathblog/images/blog/jindo/walk.jpeg"
+      alt="꽃밭에서 산책하는 흰색 진돗개"
+      width="1330"
+      height="2364"
+      loading="lazy"
+      decoding="async"
+    />
+    <figcaption>산책길에서</figcaption>
   </figure>
   <figure class="jindo-photo-frame" role="img" aria-label="집에서의 일상 사진을 위한 자리">
     <span class="jindo-photo-label">집에서의 하루</span>
@@ -45,7 +52,7 @@ lang: 'ko'
 
 ## 한국에서 구조된 진돗개나 진도 믹스 입양에 관심이 있나요?
 
-아래 사이트에서 가족을 기다리는 개들의 이야기와 입양 신청 방법을 확인해 보세요.
+아래 사이트에서 가족을 기다리는 진돗개들의 이야기와 입양 신청 방법을 확인해 보실 수 있습니다.
 
 - **[Rebel Rescue South Korea — 입양을 기다리는 개들](https://rebelrescuesk.com/available-dogs/)**: 진도 믹스를 포함한 구조견들을 소개합니다. 한국 거주자와 일부 해외 지역의 입양 희망자를 위한 [입양 절차](https://rebelrescuesk.com/adoption-process/)를 안내합니다.
 - **[Jindo Love Rescue](https://jindoloverescue.org/)**: 한국에서 개들을 구조하고 미국의 입양 가정으로 연결하는 단체입니다. [입양 FAQ](https://jindoloverescue.org/faq/)에서 절차와 문의 방법을 확인할 수 있습니다.

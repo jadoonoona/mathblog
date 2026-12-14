@@ -24,11 +24,10 @@ Defaults are in [config.json](config.json): KRW inputs, decimal rates, rentable 
 
 ## Architecture and file map
 
-- `projects/real-estate-finance/config.json`: documented default property, financing and risk assumptions; legacy ECOS codes (inactive in the default collector).
+- `projects/real-estate-finance/config.json`: default property, financing and risk assumptions.
 - `src/fred_client.py`: credential-safe HTTP, pagination, retries and root .env loading.
 - `fred-series.json`, `src/fred_data.py`: FRED catalog, native observations, same-calendar-period growth and aligned model benchmarks.
-- `src/ecos_client.py`: retained legacy collector, unused by the default pipeline.
-- `src/data_pipeline.py`: daily/monthly parsing, percentage conversion, duplicate/missing handling, calendar alignment, reproducible demo history.
+- `src/data_pipeline.py`: default FRED entry point and reproducible synthetic demo history.
 - `src/cashflow.py`: central deterministic annual model, NPV and guarded IRR.
 - `src/valuation.py`, `financing.py`, `feasibility.py`: focused views of the same model.
 - `src/sensitivity.py`: scenario shocks and five two-variable sensitivities.
@@ -40,7 +39,7 @@ Defaults are in [config.json](config.json): KRW inputs, decimal rates, rentable 
 - Repository `src/lib/real-estate-controls.ts`: typed controls and display-unit conversions.
 - Repository `src/scripts/real-estate-finance.ts`: dashboard interaction, native SVG charts, downloads and stale-result management.
 - Repository `src/pages/projects/real-estate-finance.astro`, `src/styles/real-estate-finance.css`: English and Korean routes with a shared `src/components/RealEstateFinance.astro` component, `src/lib/real-estate-i18n.ts` and `src/data/real-estate-finance-ko.json`, using existing Layout, theme tokens and responsive conventions.
-- `public/data/real-estate-finance/`: committed demo and generated live research outputs.
+- `public/data/real-estate-finance/`: saved FRED observations, metadata and generated financial outputs.
 - Existing `.github/workflows/deploy.yaml`: sole deployment path; extended with FRED refresh and validation.
 
 The native SVG charts avoid an additional chart-library dependency, following the repository's existing interactive-finance approach. Line charts offer exact-value tooltips and expandable data tables; heatmap cells and simulation bars/dots support focus and tooltips. Layout collapses to one column on mobile, and large financial tables scroll inside their containers.
@@ -55,11 +54,11 @@ FRED_API_KEY=your_private_key
 
 Run `../../.venv/bin/python -m src.run` from this project directory. The client reads only this variable from the root file, never evaluates shell content and gives an exported environment variable precedence. Never use an Astro `PUBLIC_` variable for credentials. GitHub Actions uses the repository secret `FRED_API_KEY`; local .env files are not uploaded. To regenerate financial outputs from the saved FRED observations without contacting the API, use `--cached`. This preserves the original collection time and records the new calculation separately. For reproducible synthetic model inputs, explicitly use `--demo`; retrieval failure never triggers demo mode.
 
-The model benchmarks are deliberately different from the previous ECOS series:
+The model uses three monthly FRED benchmarks:
 
 | Model field | FRED series | Meaning |
 | --- | --- | --- |
-| `base` | `IRSTCI01KRM156N` | Korean call/interbank rate; context only, not BOK policy rate |
+| `base` | `IRSTCI01KRM156N` | Korean call/interbank rate; market context, distinct from a policy rate |
 | `cd` | `IR3TIB01KRM156N` | Korean 3-month interbank rate; borrowing-cost proxy, not verified CD 91-day |
 | `treasury` | `IRLTLT01KRM156N` | Korean government yield, 10-year; valuation proxy, not 3-year yield |
 
@@ -212,10 +211,10 @@ Public exports include `macroeconomic_data.json` (native observations and metada
 
 Hypothetical property inputs are not verified Seoul market data. Cap rates and credit spreads are illustrative. Historical dependence may not persist; rate sampling does not model a yield curve, changing regimes or time-varying financing. The subjective risk distributions are not a calibrated development-loss model. Taxes, VAT, legal/regulatory issues, tenant-specific lease timing, refinancing, lender certification, monthly liquidity, changing operating expense ratios and detailed transaction considerations are not fully captured. Capitalised construction interest assumes incremental loan approval. Interest-only operating coverage does not establish balloon repayability.
 
-FRED availability, publication lags and source revisions vary by indicator. Older Korean monthly CPI must not be described as current inflation. The migrated indicators differ from the legacy ECOS benchmarks, so previous results are not directly comparable. GitHub Actions collection still requires the repository FRED secret; local authentication alone does not configure remote secrets.
+FRED availability, publication lags and source revisions vary by indicator. Older Korean monthly CPI must not be described as current inflation. Comparisons require matching indicator definitions, tenors and observation periods. GitHub Actions collection requires the repository FRED secret; local authentication alone does not configure remote secrets.
 
-## Automation and provenance after merge
+## Automation and data provenance
 
-The bilingual API sections retain the upstream collection status, model dependency registry, historical comparison and build-stage reporting. They now describe FRED indicators and credentials. The pipeline exports both `economic_history.csv` (aligned model rates) and `fred_observations.csv` (all native observations), plus a separate `latest_attempt.json`. Dataset, assumptions and model source fingerprints, workflow run ID and seed identify each saved calculation. Previous FRED snapshots are retained only when the provider is unchanged, so ECOS and FRED benchmark histories are never compared as one series.
+The bilingual API sections report FRED collection status, model dependencies, historical comparisons and build stages. The pipeline exports both `economic_history.csv` (aligned model rates) and `fred_observations.csv` (all native observations), plus a separate `latest_attempt.json`. Dataset, assumptions and model source fingerprints, workflow run ID and seed identify each saved calculation. Previous FRED snapshots are retained for comparisons only when the data provider matches.
 
-The upstream risk update is preserved: nominal and signed economic VaR/ES at 95% and 99%, fractional empirical tail weights, IRR coverage and target-rate NPV. Korean monetary inputs keep the upstream 억 원 display conversion while model and export amounts remain canonical KRW.
+Risk outputs include nominal and signed economic VaR/ES at 95% and 99%, fractional empirical tail weights, IRR coverage and target-rate NPV. Korean monetary inputs display amounts in 억 원 while model and export amounts remain canonical KRW.

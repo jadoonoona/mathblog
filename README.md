@@ -234,3 +234,17 @@ Tests: `python -m unittest discover -s scripts -p 'test_*reit*.py'`.
 An interactive English/Korean Seoul office development underwriting project is available under Finance → Financial Modelling for Real Estate, at `/mathblog/projects/real-estate-finance/` (English) and `/mathblog/ko/projects/real-estate-finance/` (Korean). It includes FRED market-rate and macroeconomic retrieval, Python/TypeScript financial models, staged debt and equity cash flows, sensitivities, custom stress scenarios, reproducible Monte Carlo, financing optimisation and residual land valuation. The saved data include authenticated FRED observations with separate hypothetical property assumptions.
 
 See [the project README](projects/real-estate-finance/README.md) for setup, financial methodology, testing, `FRED_API_KEY` secret configuration, automation and GitHub Pages publication instructions. No backend is required.
+
+The active economic data API is **FRED**. Its 23-series catalog covers Korean market rates and Korea/US rates, exchange rates, inflation, GDP, employment, house prices and private credit. Each indicator retains its source metadata, frequency and observation dates.
+
+For local collection, add `FRED_API_KEY=your_private_key` to the repository-root `.env` (ignored by Git), install the project requirements, then run from the repository root:
+
+```sh
+.venv/bin/python -m pip install -r projects/real-estate-finance/requirements.txt
+cd projects/real-estate-finance
+../../.venv/bin/python -m src.run
+# Recalculate from saved FRED observations without an API request:
+../../.venv/bin/python -m src.run --cached
+```
+
+For scheduled collection, set the repository Actions secret **FRED_API_KEY**. Local `.env` files are not uploaded. The dashboard and articles offer indicator charts and CSV/JSON downloads; the browser never receives the API key.

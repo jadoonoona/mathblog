@@ -6,7 +6,7 @@ The [archived baseline](pre-upgrade-baseline.json) records the committed synthet
 | --- | --- |
 | Completed | Empirical nominal and signed economic VaR and ES at 95% and 99%, IRR coverage and target-rate NPV, bilingual dashboard risk labels |
 | Partial | Annual deterministic cash flows, going-in and exit yields, capital structure search, scenario analysis, residual land and paired rate bootstrap already exist. These still need the wider research brief audit. |
-| Completed | Authenticated FRED observations and 23 Korea/US indicators replace the live ECOS path. The current committed data is observed; the archived baseline below remains synthetic. |
+| Completed | Authenticated FRED observations and 23 Korea/US indicators supply the current pipeline. The current committed data is observed; the archived baseline below remains synthetic. |
 | Pending | Wider research validation, academic questions and findings, cap rate comparisons, monthly development and lease-up, construction and operating facilities, refinancing, dynamic decision memorandum, joint optimisation, risk comparison and convergence, full research documentation and website verification |
 
 Work in order through financial validation and provenance, monthly development financing, quantitative risk analysis, and bilingual research presentation.

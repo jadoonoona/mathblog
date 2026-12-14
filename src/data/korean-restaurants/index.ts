@@ -44,9 +44,20 @@ export const restaurants: Restaurant[] = [
                 menus: ['Gom Tang', 'Beef Bibimbap'],
                 // Optional: Gom Tang, Bibimbap
                 // price: { amount: 25, currency: 'EUR' },
-                review: "This restaurant is not the usual Korean restaurant you'd find outside of Korea. I would definitely say that it is the best Korean restaurant in Paris!",
+                review: '재료들이 썰린 모양, 두께들을 보았을 때 파인다이닝에서 일하시던 셰프분이 아니실까 의심했다. 너무나 뛰어난 수준의 한식을 파리에서 맛보다니. 한국에서 맛본 곰탕, 비빔밥들보다 맛있었습니다. 여기는 무조건 방문하세요. 두 번 가세요.',
             },
         ],
+        translations: {
+            en: {
+                visits: [
+                    {
+                        date: '2026-10',
+                        menus: ['Gom Tang', 'Beef Bibimbap'],
+                        review: "This restaurant is not the usual Korean restaurant you'd find outside of Korea. I would definitely say that it is the best Korean restaurant in Paris!",
+                    },
+                ],
+            },
+        },
         summary: 'First time when I felt the food was underpriced.',
         photos: [
             {

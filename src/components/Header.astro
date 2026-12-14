@@ -17,3 +17,24 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     </div>
   </nav>
 </header>
+
+<style>
+  header {
+    border-bottom: 0;
+  }
+
+  nav {
+    position: relative;
+  }
+
+  nav::after {
+    content: '';
+    position: absolute;
+    left: 1rem;
+    right: 0.5rem;
+    bottom: -0.5rem;
+    height: 1px;
+    background-color: var(--color-border);
+    pointer-events: none;
+  }
+</style>

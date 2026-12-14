@@ -124,10 +124,22 @@ export const restaurants: Restaurant[] = [
                 menus: ['Tofu Stew'],
                 // Optional: Gom Tang, Bibimbap
                 // price: { amount: 25, currency: 'EUR' },
-                review: 'Must try their Tofu Stew!!',
+                review: '얼큰한 찌개가 그립던 우리들에게 너무나 반가웠던 순두부찌개. 정갈한 밑반찬, 그리고 따뜻한 분위기까지. 한식을 궁굼해하는 외국인 친구들을 데려가기에도 딱 좋은 곳이다.',
             },
         ],
-        summary: 'They have a variety of dishes to choose from.',
+        translations: {
+            en: {
+                summary: 'They have a variety of dishes to choose from.',
+                visits: [
+                    {
+                        date: '2026-10',
+                        menus: ['Tofu Stew'],
+                        review: 'Must try their Tofu Stew!!',
+                    },
+                ],
+            },
+        },
+        summary: '다양한 한식 메뉴, 그리고 아늑한 분위기가 있는 한식당을 찾고 있다면 이 곳을 가보세요',
         photos: [
             {
                 src: '/images/restaurants/samsun.jpeg',

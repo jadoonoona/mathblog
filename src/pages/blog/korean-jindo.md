@@ -46,9 +46,16 @@ A growing album of walks and quiet moments at home.
     />
     <figcaption>On a walk</figcaption>
   </figure>
-  <figure class="jindo-photo-frame" role="img" aria-label="Placeholder for an everyday photograph at home">
-    <span class="jindo-photo-label">At home</span>
-    <figcaption>A photograph will be added here.</figcaption>
+  <figure class="jindo-photo-card">
+    <img
+      src="/mathblog/images/blog/jindo/athome.jpeg"
+      alt="A white Korean Jindo resting on a cushion at home"
+      width="768"
+      height="1024"
+      loading="lazy"
+      decoding="async"
+    />
+    <figcaption>At home</figcaption>
   </figure>
 </div>
 

@@ -44,9 +44,16 @@ lang: 'ko'
     />
     <figcaption>산책길에서</figcaption>
   </figure>
-  <figure class="jindo-photo-frame" role="img" aria-label="집에서의 일상 사진을 위한 자리">
-    <span class="jindo-photo-label">집에서의 하루</span>
-    <figcaption>사진을 준비 중입니다.</figcaption>
+  <figure class="jindo-photo-card">
+    <img
+      src="/mathblog/images/blog/jindo/athome.jpeg"
+      alt="집에서 쿠션에 기대어 쉬는 흰색 진돗개"
+      width="768"
+      height="1024"
+      loading="lazy"
+      decoding="async"
+    />
+    <figcaption>집에서의 하루</figcaption>
   </figure>
 </div>
 

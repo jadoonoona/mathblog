@@ -31,5 +31,5 @@
 .journal-popup img { width: 100%; height: auto; max-height: 180px; object-fit: contain; border-radius: 4px; }
 .journal-popup p { margin: .5rem 0 !important; }
 .journal-popup button { color: #20252b; background: white; }
-@media (max-width: 636px) { .journal-map { height: 350px; } .journal-card { padding: 1rem; } .journal-map-section { padding: .65rem; } .journal-stats dt { font-size: .75rem; } .journal-filters > button { width: 100%; } }
+@media (max-width: 636px) { .journal-map { height: 350px; } .journal-card { padding: 1rem; } .journal-map-section { padding: .65rem; } .journal-stats dt { font-size: .75rem; } }
 @media (prefers-reduced-motion: reduce) { .restaurant-journal * { scroll-behavior: auto; } }

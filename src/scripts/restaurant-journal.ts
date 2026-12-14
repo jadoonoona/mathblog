@@ -124,7 +124,6 @@ if (root) {
     }
     form.addEventListener('input', applyFilters);
     form.addEventListener('change', applyFilters);
-    form.addEventListener('reset', () => { requestAnimationFrame(applyFilters); });
     fit.addEventListener('click', async () => {
         await loadMap();
         fitResults();

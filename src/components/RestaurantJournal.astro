@@ -20,7 +20,6 @@ const countries = [...new Map(rows.map(r => [r.countryCode, r.country])).entries
         <label class="journal-search"><input type="search" name="query" aria-label={t.search} placeholder={t.placeholder} /></label>
         <label>{t.country}<select name="country"><option value="">{t.allCountries}</option>{countries.map(([code, name]) => <option value={code}>{name}</option>)}</select></label>
         <label>{t.recommendation}<select name="recommendation"><option value="">{t.allRecommendations}</option>{Object.entries(recommendations).map(([key, item]) => <option value={key}>{item.label}</option>)}</select></label>
-        <button type="reset">{t.reset}</button>
     </form>
     <p class="journal-results" role="status" aria-live="polite">{t.count(rows.length)}</p>
     <section class="journal-map-section" aria-label={t.map}>

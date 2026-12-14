@@ -2,7 +2,7 @@ export type CatalogLanguage = 'en' | 'ko';
 
 const english: Record<string, string> = {
     '블로그': 'Blog', '웹사이트 모음': 'Bookmarks',
-    '유용한 웹사이트와 도구를 한곳에서 찾아보세요.': 'Explore useful websites and tools in one place.',
+    '유용한 웹사이트 모음집.': 'Explore useful websites and tools in one place.',
     '사이트 검색': 'Search websites', '이름, 설명, 도메인, 태그 검색': 'Search names, descriptions, domains or tags',
     '정렬': 'Sort', '최신 등록순': 'Newest first', '이름순': 'Name',
     '전체': 'All', '검색 결과': 'Results', '웹사이트 필터': 'Website filters',

@@ -15,7 +15,7 @@ const tags = [...new Set(websites.flatMap(site => site.tags))].sort((a, b) => a.
     <header class="catalog-heading">
         <a href={`${base}${lang === 'ko' ? 'ko/' : ''}blog/`} class="catalog-back">{t('블로그')}</a>
         <h1>{t('웹사이트 모음')}</h1>
-        <p>{t('유용한 웹사이트와 도구를 한곳에서 찾아보세요.')}</p>
+        <p>{t('유용한 웹사이트 모음집.')}</p>
     </header>
     <div class="catalog-toolbar" data-controls hidden>
         <div class="catalog-search">

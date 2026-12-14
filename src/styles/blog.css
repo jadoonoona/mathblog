@@ -410,6 +410,24 @@ main.article-main > .page-container {
     font-style: italic;
 }
 
+/* Keep Jindo photographs fully visible within a single viewport. */
+.post-body .jindo-photo {
+    max-width: 24rem;
+    margin: 1.5rem auto;
+    display: flex;
+    justify-content: center;
+}
+
+.post-body .jindo-photo img {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 20rem;
+    max-height: min(20rem, 45svh);
+    object-fit: contain;
+    margin: 0;
+}
+
 /* Photo spaces for the Jindo journal, ready to be replaced with photographs. */
 .post-body .jindo-photo-frame {
     box-sizing: border-box;
@@ -448,7 +466,9 @@ main.article-main > .page-container {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
+    max-width: 36rem;
     margin-block: 1.5rem;
+    margin-inline: auto;
 }
 
 @media (max-width: 540px) {
@@ -511,8 +531,8 @@ main.article-main > .page-container {
 
 @media (min-width: 901px) {
     main.blog-post-main {
-        max-width: none;
-        padding-left: 0;
+        max-width: 1280px;
+        padding-inline: clamp(1.5rem, 4vw, 4rem);
     }
 
     .blog-post-layout {

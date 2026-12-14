@@ -203,9 +203,20 @@ export const restaurants: Restaurant[] = [
                 menus: ['Bulgogi Jeongol'],
                 // Optional: Gom Tang, Bibimbap
                 // price: { amount: 25, currency: 'EUR' },
-                review: 'Bulgogi jeongol, for people who miss Bulgogi',
+                review: '종로에서 먹는 불고기 전골처럼 맛있었다. 주방장님의 내공이 깊게 느껴졌고 찌개 역시 전라도에 계신 할머니가 해준 맛과 같았다. GD가 파리 올때마다 방문하는 이유가 있군.',
             },
         ],
+        translations: {
+            en: {
+                visits: [
+                    {
+                        date: '2026-10',
+                        menus: ['Bulgogi Jeongol'],
+                        review: 'Bulgogi jeongol, for people who miss Bulgogi',
+                    },
+                ],
+            },
+        },
         summary: 'The authentic Korean food in Paris.',
         photos: [
             {
@@ -231,9 +242,20 @@ export const restaurants: Restaurant[] = [
                 menus: ['Chogye Guksu'],
                 // Optional: Gom Tang, Bibimbap
                 // price: { amount: 25, currency: 'EUR' },
-                review: 'Chogye Guksu, for people who miss traditional Korean noodles',
+                review: '생각지도 못한 싱가폴 창이공항에서의 한식 맛집 발견. 땀나는 더위의 싱가폴 공항에서 먹기 딱 좋은 초계국수를 시켰다. 요리연구가가 운영하시는 곳이라고 소개되어있었는데 거짓말이 아니었다. 시원한 육수에서 깊게 우러나는 닭육수의 맛. 앞으로 싱가폴 경유할 때마다 방문할게요.',
             },
         ],
+        translations: {
+            en: {
+                visits: [
+                    {
+                        date: '2026-09',
+                        menus: ['Chogye Guksu'],
+                        review: 'Chogye Guksu, for people who miss traditional Korean noodles',
+                    },
+                ],
+            },
+        },
         summary: 'The authentic Korean food in Singapore.',
         photos: [
             {

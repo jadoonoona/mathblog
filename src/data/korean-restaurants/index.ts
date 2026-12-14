@@ -49,6 +49,7 @@ export const restaurants: Restaurant[] = [
         ],
         translations: {
             en: {
+                summary: 'First time when I felt the food was underpriced.',
                 visits: [
                     {
                         date: '2026-10',
@@ -58,7 +59,7 @@ export const restaurants: Restaurant[] = [
                 ],
             },
         },
-        summary: 'First time when I felt the food was underpriced.',
+        summary: '파리에서 맛본 한식 파인다이닝',
         photos: [
             {
                 src: '/images/restaurants/Gajungjib_Gomtang.jpg',
